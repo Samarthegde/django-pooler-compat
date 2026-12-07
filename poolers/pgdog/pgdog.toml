@@ -1,0 +1,18 @@
+# One database with a primary and a replica entry (both on the same Postgres),
+# round-robin load balancing, like PgDog's own integration config.
+[general]
+load_balancing_strategy = "round_robin"
+read_write_strategy = "aggressive"
+
+[[databases]]
+name = "pgdog"
+host = "postgres"
+
+[[databases]]
+name = "pgdog"
+host = "postgres"
+role = "replica"
+read_only = true
+
+[admin]
+password = "pgdog"
