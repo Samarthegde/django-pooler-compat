@@ -1,0 +1,37 @@
+name: django-pooler-compat
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: pgdog
+      POSTGRES_PASSWORD: pgdog
+      POSTGRES_DB: pgdog
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pgdog -d pgdog"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  pgbouncer:
+    build: ./poolers/pgbouncer
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:6433:6432"
+    volumes:
+      - ./poolers/pgbouncer/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./poolers/pgbouncer/userlist.txt:/etc/pgbouncer/userlist.txt:ro
+
+  pgdog:
+    image: ghcr.io/pgdogdev/pgdog:8617c551
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:6432:6432"
+    volumes:
+      - ./poolers/pgdog/pgdog.toml:/pgdog/pgdog.toml:ro
+      - ./poolers/pgdog/users.toml:/pgdog/users.toml:ro
