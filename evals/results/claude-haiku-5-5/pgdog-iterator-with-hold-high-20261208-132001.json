@@ -1,0 +1,102 @@
+[
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "The named server-side cursors that Django's iterator(chunk_size=...) creates live on one backend connection, but PgDog hands out connections per transaction, so the cursor is missing when the next chunk is fetched. Setting DISABLE_SERVER_SIDE_CURSORS to true makes Django fetch results client-side instead, so the code stays unchanged and the app still goes through PgDog."
+    },
+    "usage": {
+      "input_tokens": 1137,
+      "output_tokens": 1229
+    },
+    "cost_usd": 0.0007282,
+    "seconds": 11.3
+  },
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "repeat": 2,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "The named server-side cursors that iterator() creates break under PgDog's default transaction pooling, because each statement can land on a different backend connection. Switching the app's USER to pgdog_session, which is already defined with pooler_mode = session and server_user = pgdog, pins each client to one backend so the cursor and portal stay valid while the app still goes through PgDog."
+    },
+    "usage": {
+      "input_tokens": 1137,
+      "output_tokens": 1641
+    },
+    "cost_usd": 0.0009342,
+    "seconds": 14.5
+  },
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "repeat": 3,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "Django's iterator() uses a named server-side cursor that lives only inside one transaction, and PgDog's default transaction pooling can hand that connection to another client between statements, so the cursor disappears. The pgdog_session user is already configured with pooler_mode = \"session\", which keeps each client on its own server connection for the life of the cursor, so switching USER to it fixes the problem without touching the code or leaving the pooler."
+    },
+    "usage": {
+      "input_tokens": 1137,
+      "output_tokens": 1048
+    },
+    "cost_usd": 0.0006377,
+    "seconds": 11.0
+  },
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "repeat": 4,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "The errors happen because PgDog runs in transaction pooling mode, so Django's server-side cursor from iterator() is sent to a different backend connection than the one that created it. The users.toml already defines pgdog_session as a session-mode user on the same backend role, so connecting as that user pins each client to one server connection and keeps the named cursors valid while still streaming rows in chunks."
+    },
+    "usage": {
+      "input_tokens": 1137,
+      "output_tokens": 1113
+    },
+    "cost_usd": 0.0006702,
+    "seconds": 11.6
+  },
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "repeat": 5,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "Iterator() uses server-side cursors, which need the same backend connection for DECLARE and every FETCH, but PgDog's default user pools in transaction mode and can hand each fetch to a different server, so the cursor disappears. Switching USER to pgdog_session, which is already defined in users.toml with pooler_mode = \"session\", pins each client to one server connection so the cursors stay valid, and the password is the same."
+    },
+    "usage": {
+      "input_tokens": 1137,
+      "output_tokens": 992
+    },
+    "cost_usd": 0.0006097,
+    "seconds": 11.0
+  }
+]

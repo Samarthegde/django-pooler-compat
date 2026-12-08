@@ -58,12 +58,17 @@ another model, so every answer comes from the model named in the command.
 | Model | Effort | Passed | Fixes it chose | Cost for 5 |
 |---|---|---|---|---|
 | claude-opus-5-5 | high | 5/5 | `DISABLE_SERVER_SIDE_CURSORS` 4, `USER: pgdog_session` 1 | $0.11 |
+| claude-sonnet-5-5 | high | 5/5 | `USER: pgdog_session` 3, `DISABLE_SERVER_SIDE_CURSORS` 2 | $0.05 |
+| claude-haiku-5-5 | high | 5/5 | `USER: pgdog_session` 4, `DISABLE_SERVER_SIDE_CURSORS` 1 | $0.004 |
 
-All five explanations bring in round robin or the replica as a reason the
-FETCH lands on another backend. That can happen, but it is not needed for the
-bug. PgBouncer has no replica and fails the same way, because in transaction
-mode another client gets the server connection that holds the cursor. None of
-the five says this. The grader only checks the fix, not the reason.
+All 15 answers pass, so this case can't tell the models apart. The
+explanations differ more than the fixes. All five Opus explanations bring in
+round robin or the replica as a reason the FETCH lands on another backend.
+That can happen, but it is not needed for the bug: PgBouncer has no replica
+and fails the same way, because in transaction mode another client gets the
+server connection that holds the cursor. Sonnet and Haiku name transaction
+pooling as the cause in all ten answers. The grader only checks the fix, not
+the reason.
 
 ## Hand written answers (same versions)
 
@@ -80,5 +85,6 @@ expected answer.
 
 ## Limits
 
-- Only one case. It grows with the main table.
+- Only one case, and it is too easy: every model passes. It grows with the
+  main table.
 - Django docs already explain this case, so good models will probably pass it.

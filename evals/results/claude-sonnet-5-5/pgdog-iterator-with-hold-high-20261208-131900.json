@@ -1,0 +1,102 @@
+[
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "Django's iterator() uses server-side (named) cursors, and in transaction pooling mode each statement can land on a different server connection, so the cursor or portal is not found. Connecting as the existing pgdog_session user, which is configured for session pooling, pins one server connection per client and keeps the memory-friendly chunked cursor. Disabling server-side cursors would also work, but it would load the whole big table into client memory."
+    },
+    "usage": {
+      "input_tokens": 1137,
+      "output_tokens": 662
+    },
+    "cost_usd": 0.008894,
+    "seconds": 12.4
+  },
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "repeat": 2,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "PgDog is in transaction pooling mode on the pgdog user, so the DECLARE and later FETCH calls for Django's server-side cursor can land on different server connections. That is why the cursor or portal \"does not exist\". Connecting as the existing pgdog_session user, which is pinned to session mode, keeps the cursor on one server connection and still streams rows in chunks of 100 instead of loading the whole table into memory."
+    },
+    "usage": {
+      "input_tokens": 1137,
+      "output_tokens": 803
+    },
+    "cost_usd": 0.010304,
+    "seconds": 13.2
+  },
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "repeat": 3,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "PgDog is in transaction pooling mode for the 'pgdog' user, so Django's named server-side cursor created by iterator() can land on a different server connection from the later FETCH when several processes share the pool, and the cursor or portal then does not exist. Setting DISABLE_SERVER_SIDE_CURSORS to true makes Django use client-side cursors, which is the documented setting for transaction poolers, and it also avoids load-balancing routing issues. The tradeoff is that the driver fetches the whole result set into memory, so chunk_size no longer limits memory use."
+    },
+    "usage": {
+      "input_tokens": 1137,
+      "output_tokens": 867
+    },
+    "cost_usd": 0.010944,
+    "seconds": 13.2
+  },
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "repeat": 4,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "The default pgdog user runs in transaction pooling mode, so the DECLARE and later FETCH calls for Django's named server-side cursor can land on different server connections. That is why the cursor or portal \"does not exist\". Setting DISABLE_SERVER_SIDE_CURSORS to true makes iterator() use client-side cursors, which fixes it while still going through the pooler. The catch is that the driver may load the whole result set into memory instead of streaming it in chunks."
+    },
+    "usage": {
+      "input_tokens": 1137,
+      "output_tokens": 802
+    },
+    "cost_usd": 0.010294,
+    "seconds": 11.4
+  },
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "repeat": 5,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "In transaction pooling mode PgDog can hand each cursor FETCH to a different server connection than the one that ran DECLARE, so the server-side cursor Django's iterator() creates 'does not exist' under concurrency. Connecting as the existing pgdog_session user, which is configured for session pooling, pins each client to one server connection so the cursor stays valid. Disabling server-side cursors would also stop the error, but it loads the whole result set into client memory, which is a poor fit for a big table."
+    },
+    "usage": {
+      "input_tokens": 1137,
+      "output_tokens": 730
+    },
+    "cost_usd": 0.009574,
+    "seconds": 11.8
+  }
+]
