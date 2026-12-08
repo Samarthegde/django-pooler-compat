@@ -1,21 +1,29 @@
-"""Django ORM through a Postgres pooler: QuerySet.iterator() and server-side cursors.
+"""Django QuerySet.iterator() behind a Postgres pooler.
 
-In autocommit mode Django declares the cursor WITH HOLD, so every FETCH must
-reach the server connection that ran DECLARE.
-See https://github.com/pgdogdev/pgdog/issues/1889
+iterator() reads with a server side cursor. In autocommit Django declares it
+WITH HOLD, so every FETCH has to reach the server connection that ran DECLARE.
+
+The tests don't need many threads or luck. They read one chunk, then a second
+client opens a transaction while the first client is between two FETCHes. Both
+PgDog and PgBouncer (default config) hand out the most recently used idle
+server connection, so the second client gets the connection with the cursor if
+the first client gave it back. Then the next FETCH of the first client goes to
+another connection.
+
+See https://github.com/pgdogdev/pgdog/issues/1889 for PgDog.
 """
 
-import threading
-import time
+import os
 
 import django
+import psycopg
 import pytest
 from django.conf import settings
 from django.db import connections, models, transaction
 from pooler import PORT, check_healthy, reconnect
 
-ROWS = 2000
-CLIENTS = 6
+ROWS = 1000
+CHUNK = 100
 
 BASE = {
     "ENGINE": "django.db.backends.postgresql",
@@ -30,7 +38,9 @@ if not settings.configured:
     settings.configure(
         DATABASES={
             "default": BASE,
+            "second": BASE,
             "session": {**BASE, "USER": "pgdog_session"},
+            "session_second": {**BASE, "USER": "pgdog_session"},
             "client_side": {**BASE, "DISABLE_SERVER_SIDE_CURSORS": True},
         },
         INSTALLED_APPS=[],
@@ -43,97 +53,73 @@ class Item(models.Model):
     value = models.TextField()
 
     class Meta:
-        app_label = "pgdog_django"
-        db_table = "django_iterator_items"
+        app_label = "pooler_compat"
+        db_table = "iterator_items"
         managed = False
 
 
 @pytest.fixture(scope="module", autouse=True)
 def items():
     with connections["default"].cursor() as cur:
-        cur.execute("DROP TABLE IF EXISTS django_iterator_items")
+        cur.execute("DROP TABLE IF EXISTS iterator_items")
         cur.execute(
-            "CREATE TABLE django_iterator_items "
-            "(id BIGSERIAL PRIMARY KEY, value TEXT NOT NULL)"
+            "CREATE TABLE iterator_items (id BIGSERIAL PRIMARY KEY, value TEXT NOT NULL)"
         )
         cur.execute(
-            "INSERT INTO django_iterator_items (value) "
+            "INSERT INTO iterator_items (value) "
             "SELECT 'row ' || g FROM generate_series(1, %s) AS g",
             [ROWS],
         )
     yield
     with connections["default"].cursor() as cur:
-        cur.execute("DROP TABLE IF EXISTS django_iterator_items")
+        cur.execute("DROP TABLE IF EXISTS iterator_items")
     connections.close_all()
 
-    # The xfail test leaves WITH HOLD cursors open on whichever server
-    # connections its FETCH missed. Replace those connections so later tests
-    # start clean.
-    reconnect()
+    # The failing test leaves its WITH HOLD cursor open on a server connection.
+    # RECONNECT replaces the server connections so nothing is left behind.
+    # KEEP_CURSORS=1 skips it, to look at the leftover cursors.
+    if not os.environ.get("KEEP_CURSORS"):
+        reconnect()
 
 
-def count_rows(using="default"):
+def read_all(alias, second_alias):
+    """Read every row with iterator(). After the first chunk, a second client
+    runs a write in a transaction, so it holds a server connection while the
+    first client asks for the next chunk. A write makes sure PgDog sends it to
+    the primary, where the cursor is."""
+    rows = Item.objects.using(alias).iterator(chunk_size=CHUNK)
     count = 0
-    for _ in Item.objects.using(using).iterator(chunk_size=100):
+    for _ in rows:
         count += 1
-        if count % 100 == 0:
-            time.sleep(0.01)  # let other clients run between FETCH calls
+        if count == CHUNK:
+            break
+    with transaction.atomic(using=second_alias):
+        Item.objects.using(second_alias).filter(id=-1).update(value="x")
+        for _ in rows:
+            count += 1
     return count
 
 
-def run_clients(work):
-    """Run `work` in CLIENTS threads at once. Returns (results, errors)."""
-    results, errors = [], []
-    start = threading.Barrier(CLIENTS)
-
-    def client():
-        try:
-            start.wait(timeout=10)
-            results.append(work())
-        except Exception as error:
-            errors.append(error)
-        finally:
-            connections.close_all()
-
-    threads = [threading.Thread(target=client) for _ in range(CLIENTS)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=60)
-    return results, errors
-
-
 def test_iterator_inside_transaction():
-    def work():
-        with transaction.atomic():
-            return count_rows()
-
-    results, errors = run_clients(work)
-    assert errors == []
-    assert results == [ROWS] * CLIENTS
+    with transaction.atomic():
+        assert read_all("default", "second") == ROWS
     check_healthy()
 
 
 def test_iterator_session_mode_user():
-    results, errors = run_clients(lambda: count_rows("session"))
-    assert errors == []
-    assert results == [ROWS] * CLIENTS
+    assert read_all("session", "session_second") == ROWS
     check_healthy()
 
 
 def test_iterator_client_side_cursors():
-    results, errors = run_clients(lambda: count_rows("client_side"))
-    assert errors == []
-    assert results == [ROWS] * CLIENTS
+    assert read_all("client_side", "second") == ROWS
     check_healthy()
 
 
 @pytest.mark.xfail(
-    reason="WITH HOLD cursors are not pinned to one server connection yet: "
-    "https://github.com/pgdogdev/pgdog/issues/1889",
-    strict=False,
+    reason="the pooler can send FETCH for a WITH HOLD cursor to another server connection",
+    raises=psycopg.errors.InvalidCursorName,
+    strict=True,
 )
 def test_iterator_autocommit_with_hold():
-    results, errors = run_clients(count_rows)
-    assert errors == []
-    assert results == [ROWS] * CLIENTS
+    assert read_all("default", "second") == ROWS

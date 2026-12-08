@@ -5,8 +5,8 @@
 pg_cursors only shows the cursors of the current session. So 8 clients each
 open a transaction at the same time: in transaction mode that gives each one
 its own server connection. Each client then counts the cursors on its server.
-Run it after the failing WITH HOLD test, with the RECONNECT in the test
-teardown commented out, to see the cursors that test leaves behind.
+Run it after the failing WITH HOLD test with KEEP_CURSORS=1, which skips the
+RECONNECT at the end of the tests, to see the cursors that test leaves behind.
 """
 
 import os

@@ -37,7 +37,7 @@ cd evals
 for a in answers/*.json; do python grade.py cases/pgdog_with_hold.json $a; done
 ```
 
-## Results (PgDog 8617c551, 7 Dec 2026)
+## Results (PgDog 8617c551, Django 6.1.4, psycopg 3.3.9)
 
 | Answer | Result |
 |---|---|

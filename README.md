@@ -4,13 +4,18 @@ I wanted to know which Django ORM features work behind a Postgres connection
 pooler, and which settings fix the ones that break. So I wrote pytest tests for
 them and run the same tests against each pooler with docker compose.
 
-The tests use several clients at the same time, because most pooler problems
-don't show up with one client.
+Most pooler problems need a second client at the right moment. The tests
+make that moment happen on purpose instead of hoping for it with many threads,
+so every run gives the same result.
+
+The `iterator()` tests are also part of PgDog's own test suite now
+([pgdogdev/pgdog#2156](https://github.com/pgdogdev/pgdog/pull/2156)).
 
 ## Results
 
-Django 5.1.7, psycopg 3.2.6. Pooler in transaction mode unless the row says
-session mode. Each result is 6 runs of the test file.
+Django 6.1.4, psycopg 3.3.9. Pooler in transaction mode unless the row says
+session mode. 10 runs of the test file on each pooler. Django 5.1.7 with
+psycopg 3.2.6 (what PgDog's own tests pin) gives the same results.
 
 | Test | PgDog (8617c551) | PgBouncer 1.25.2 |
 |---|---|---|
@@ -24,7 +29,8 @@ session mode. Each result is 6 runs of the test file.
 In autocommit Django declares the server side cursor `WITH HOLD`. The cursor is
 only on the server connection that ran the `DECLARE`. In transaction mode the
 pooler can send the next `FETCH` to another server connection, and there the
-cursor doesn't exist:
+cursor doesn't exist. The test reads one chunk, lets a second client take the
+connection with the cursor, then asks for the next chunk:
 
 ```
 django.db.utils.ProgrammingError: cursor "_django_curs_..._sync_1" does not exist
@@ -45,11 +51,13 @@ pooler closes that connection.
 
 | | PgDog | PgBouncer |
 |---|---|---|
-| cursors left after 7 runs of the failing test | 31 on 6 connections | 13 on 4 connections |
+| cursors left after 7 runs of the failing test | 7 | 7 |
 | after admin `RECONNECT` | 0 | 0 |
 
 On PgDog, `SHOW POOLS` still shows `out_of_sync = 0` with these cursors open.
-`scripts/count_cursors.py` is how I counted them.
+One run leaves one cursor. To see them, run the failing test with
+`KEEP_CURSORS=1` (skips the `RECONNECT` at the end) and then
+`POOLER_PORT=6432 python scripts/count_cursors.py`.
 
 ## Running it
 
@@ -65,7 +73,8 @@ POOLER=pgbouncer POOLER_PORT=6433 ../.venv/bin/pytest -v
 ```
 
 You should get `3 passed, 1 xfailed` on both. The autocommit test is marked
-xfail, use `--runxfail` to see the error.
+xfail with `strict=True`, so if a pooler fixes it the run turns red and the
+table needs an update. Use `--runxfail` to see the error.
 
 PgDog is on port 6432 (admin: database `admin`, user `admin`) and PgBouncer on
 6433 (admin: database `pgbouncer`, user `pgdog`). Both have database `pgdog`,
