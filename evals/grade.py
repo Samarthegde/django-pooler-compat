@@ -72,23 +72,27 @@ def run_once(case, settings):
     return result.returncode == 0, lines[-1] if lines else result.stderr[-200:]
 
 
+def grade(case, answer):
+    """Return (verdict, short reason, list of (ok, pytest line) per run)."""
+    settings, reason = apply_changes(case, answer)
+    if reason:
+        return "REJECTED", reason, []
+    runs = [run_once(case, settings) for _ in range(RUNS)]
+    passed = sum(ok for ok, _ in runs)
+    verdict = "PASS" if passed == RUNS else "FAIL"
+    return verdict, f"{passed}/{RUNS} runs passed", runs
+
+
 def main():
     case = json.loads(Path(sys.argv[1]).read_text())
     answer = json.loads(Path(sys.argv[2]).read_text())
     name = f"{case['id']} / {Path(sys.argv[2]).stem}"
 
-    settings, reason = apply_changes(case, answer)
-    if reason:
-        print(f"REJECTED  {name}: {reason}")
-        return 2
-
-    runs = [run_once(case, settings) for _ in range(RUNS)]
-    passed = sum(ok for ok, _ in runs)
-    verdict = "PASS" if passed == RUNS else "FAIL"
-    print(f"{verdict:9} {name}: {passed}/{RUNS} runs passed")
+    verdict, reason, runs = grade(case, answer)
+    print(f"{verdict:9} {name}: {reason}")
     for ok, line in runs:
         print(f"          {'ok  ' if ok else 'fail'} {line}")
-    return 0 if verdict == "PASS" else 1
+    return {"PASS": 0, "FAIL": 1, "REJECTED": 2}[verdict]
 
 
 if __name__ == "__main__":

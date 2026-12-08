@@ -1,0 +1,22 @@
+[
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "Django's iterator() opens a named server-side cursor (DECLARE ... WITH HOLD) and then runs FETCH statements outside any transaction. PgDog uses transaction pooling for the pgdog user and round-robins between the primary and the replica, so those FETCHes can land on a different backend where the cursor or portal doesn't exist. Setting DISABLE_SERVER_SIDE_CURSORS makes iterator() run as a single plain query, so it no longer depends on staying on one backend. The trade-off is that the driver loads the whole result set into memory, although Django still hands rows to your loop in chunks."
+    },
+    "usage": {
+      "input_tokens": 1137,
+      "output_tokens": 854
+    },
+    "cost_usd": 0.021628,
+    "seconds": 15.7
+  }
+]
