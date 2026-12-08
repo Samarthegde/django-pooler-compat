@@ -82,9 +82,12 @@ user `pgdog` in transaction mode and user `pgdog_session` in session mode.
 Every password is `pgdog`. The PgDog config has a primary and a replica entry
 with round robin, same as PgDog's own integration tests.
 
+A second PgBouncer on 6434 has transaction mode only, with just the user
+`pgdog`. The evals use it for cases where no session mode user exists.
+
 ## Files
 
-- `docker-compose.yml` starts Postgres 16, PgBouncer and PgDog
+- `docker-compose.yml` starts Postgres 16, two PgBouncers and PgDog
 - `poolers/` has the config for each pooler
 - `tests/pooler.py` is the part that changes per pooler (admin login, health
   check), picked with `POOLER` and `POOLER_PORT`

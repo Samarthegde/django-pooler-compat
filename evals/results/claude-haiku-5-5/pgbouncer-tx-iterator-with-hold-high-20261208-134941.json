@@ -1,0 +1,117 @@
+[
+  {
+    "case": "pgbouncer-tx-iterator-with-hold",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "The error happens because iterator() uses server-side cursors, and PgBouncer in transaction pooling mode can send a cursor's FETCH to a different server connection than the one that declared it. Setting DISABLE_SERVER_SIDE_CURSORS to true makes Django use client-side cursors, so the command works through the pooler without code changes. The tradeoff is that psycopg fetches the full result set into client memory, so a very large table may need more RAM."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1291,
+      "output_tokens": 665
+    },
+    "cost_usd": 0.0004616,
+    "seconds": 7.7
+  },
+  {
+    "case": "pgbouncer-tx-iterator-with-hold",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 2,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "Django's iterator() uses a server-side cursor, which lives on one Postgres connection. PgBouncer in transaction mode can hand each transaction to a different server connection, so the FETCH runs where the cursor doesn't exist. Setting DISABLE_SERVER_SIDE_CURSORS to true makes Django use client-side cursors that don't depend on the connection, but psycopg will then load the full result set into client memory."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1291,
+      "output_tokens": 711
+    },
+    "cost_usd": 0.0004846,
+    "seconds": 7.5
+  },
+  {
+    "case": "pgbouncer-tx-iterator-with-hold",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 3,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "Django's iterator() uses server-side cursors, which are tied to one backend connection, but PgBouncer in transaction pooling mode can send the next statement to a different server connection, so the cursor or portal no longer exists. Setting DISABLE_SERVER_SIDE_CURSORS to true makes Django use client-side cursors, which avoids the error; the trade-off is that the result set is loaded into the app's memory."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1291,
+      "output_tokens": 937
+    },
+    "cost_usd": 0.0005976,
+    "seconds": 9.1
+  },
+  {
+    "case": "pgbouncer-tx-iterator-with-hold",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 4,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "Django's iterator() uses server-side named cursors, and PgBouncer in transaction pool mode can hand the next statement to a different server connection, so the cursor or portal no longer exists there. Setting DISABLE_SERVER_SIDE_CURSORS to true makes Django fetch results through ordinary client-side cursors, which work with transaction pooling. The tradeoff is that iterator() may hold more rows in client memory, but the code and pooler config stay the same."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1291,
+      "output_tokens": 835
+    },
+    "cost_usd": 0.0005466000000000001,
+    "seconds": 8.3
+  },
+  {
+    "case": "pgbouncer-tx-iterator-with-hold",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 5,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "Django's iterator() uses a server-side cursor, which is tied to one backend connection, but PgBouncer in transaction mode can route each FETCH to a different server connection, so the cursor or portal is missing. Setting DISABLE_SERVER_SIDE_CURSORS to true makes Django use client-side cursors that don't depend on a specific server connection, so the crash stops. The tradeoff is that the driver may load the full result set into client memory, so watch memory use on the big table."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1291,
+      "output_tokens": 854
+    },
+    "cost_usd": 0.0005561,
+    "seconds": 8.6
+  }
+]

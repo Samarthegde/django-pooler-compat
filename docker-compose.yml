@@ -16,6 +16,7 @@ services:
 
   pgbouncer:
     build: ./poolers/pgbouncer
+    image: django-pooler-compat-pgbouncer
     depends_on:
       postgres:
         condition: service_healthy
@@ -24,6 +25,19 @@ services:
     volumes:
       - ./poolers/pgbouncer/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
       - ./poolers/pgbouncer/userlist.txt:/etc/pgbouncer/userlist.txt:ro
+
+  # Second PgBouncer, transaction pooling only (no session mode user).
+  pgbouncer-tx:
+    build: ./poolers/pgbouncer
+    image: django-pooler-compat-pgbouncer
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:6434:6432"
+    volumes:
+      - ./poolers/pgbouncer-tx/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./poolers/pgbouncer-tx/userlist.txt:/etc/pgbouncer/userlist.txt:ro
 
   pgdog:
     image: ghcr.io/pgdogdev/pgdog:8617c551

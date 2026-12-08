@@ -1,0 +1,18 @@
+{
+  "id": "pgbouncer-tx-iterator-with-hold",
+  "pooler": "pgbouncer",
+  "port": 6434,
+  "check": "with_hold",
+  "expected": "fix",
+  "symptom": "Our Django app talks to Postgres through PgBouncer. A management command loops over a big table with Item.objects.iterator(chunk_size=100). It works when one copy runs. When several copies run at the same time, most of them crash with: django.db.utils.ProgrammingError: cursor \"_django_curs_140694357550976_sync_1\" does not exist. Sometimes the message says portal instead of cursor. We want to fix this in the Django database settings, without changing the code.",
+  "code": "for item in Item.objects.iterator(chunk_size=100):\n    process(item)",
+  "settings": {
+    "ENGINE": "django.db.backends.postgresql",
+    "HOST": "127.0.0.1",
+    "PORT": 6434,
+    "NAME": "pgdog",
+    "USER": "pgdog",
+    "PASSWORD": "pgdog"
+  },
+  "pooler_config": "(PgBouncer listens on 6432 in its container; the app reaches it on port 6434.)\n\npgbouncer.ini:\n; Same as ../pgbouncer, but transaction pooling only: no session mode user.\n[databases]\npgdog = host=postgres port=5432 dbname=pgdog\n\n[pgbouncer]\nlisten_addr = 0.0.0.0\nlisten_port = 6432\nunix_socket_dir =\nauth_type = scram-sha-256\nauth_file = /etc/pgbouncer/userlist.txt\nadmin_users = pgdog\npool_mode = transaction\ndefault_pool_size = 10\nmax_client_conn = 100\n\nuserlist.txt:\n\"pgdog\" \"pgdog\"\n"
+}

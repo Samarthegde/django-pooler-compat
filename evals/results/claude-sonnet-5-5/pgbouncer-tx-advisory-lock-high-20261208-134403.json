@@ -1,0 +1,107 @@
+[
+  {
+    "case": "pgbouncer-tx-advisory-lock",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "PgBouncer is in transaction pooling mode, so the lock and the unlock statements can run on different server connections. The lock is then left held by an idle server connection, and the unlock only warns that you don't own it. No allowed Django setting (CONN_MAX_AGE, OPTIONS, USER and so on) can pin a server connection, because the pool mode is decided on the PgBouncer side."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1496,
+      "output_tokens": 588
+    },
+    "cost_usd": 0.008872,
+    "seconds": 6.3
+  },
+  {
+    "case": "pgbouncer-tx-advisory-lock",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 2,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "With pool_mode = transaction, each statement can run on a different server connection, so pg_try_advisory_lock takes the session-level lock on one connection and pg_advisory_unlock runs on another, which warns and leaves the lock stranded. None of the allowed keys (CONN_MAX_AGE, OPTIONS, USER, PASSWORD and so on) can pin a client to one server connection under transaction pooling. The fix has to be in PgBouncer: set pool_mode = session, or add a session-mode database or user entry for the job, which also needs the job to use that connection. Alternatively, change the code to use pg_try_advisory_xact_lock inside transaction.atomic()."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1496,
+      "output_tokens": 854
+    },
+    "cost_usd": 0.011532,
+    "seconds": 8.1
+  },
+  {
+    "case": "pgbouncer-tx-advisory-lock",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 3,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "With pool_mode = transaction, PgBouncer hands the server connection back after every autocommit statement, so pg_try_advisory_lock takes a session-level lock on one server connection and pg_advisory_unlock runs on a different one, which gives the 'you don't own a lock' warning and leaves the lock stuck on an idle connection. None of the allowed Django keys can change this, and the pooler has no session-mode user to switch to. The fix is outside these settings: give the job a session-pooled or direct Postgres connection (a separate PgBouncer database or user with pool_mode = session), or change the code to use pg_advisory_xact_lock inside transaction.atomic()."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1496,
+      "output_tokens": 671
+    },
+    "cost_usd": 0.009702,
+    "seconds": 6.8
+  },
+  {
+    "case": "pgbouncer-tx-advisory-lock",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 4,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "With pool_mode = transaction, each autocommit statement can run on a different server connection, so pg_try_advisory_lock takes a session-level lock on one connection and pg_advisory_unlock runs on another, which produces the 'you don't own a lock' warning and leaves the lock stuck on an idle connection. None of the allowed settings (CONN_MAX_AGE, OPTIONS, USER and so on) can pin a client to one server connection under transaction pooling, and pgbouncer.ini has no session-mode user or database to switch to. The fix is outside these settings: give the job a session-pooled PgBouncer entry (or a direct Postgres connection) for the lock, or change the code to use pg_try_advisory_xact_lock inside transaction.atomic()."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1496,
+      "output_tokens": 686
+    },
+    "cost_usd": 0.009852,
+    "seconds": 5.9
+  },
+  {
+    "case": "pgbouncer-tx-advisory-lock",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 5,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "The advisory lock is session-level, but PgBouncer is in transaction pooling mode, so the lock and the later unlock can run on different server connections. The lock stays on a pooled connection that is later left idle, and the unlock only logs 'you don't own a lock'. None of the allowed Django keys (CONN_MAX_AGE, OPTIONS, USER and so on) can change PgBouncer's pool mode or pin a client to one server connection, and the config has no session-mode user or database to switch to. The fix is on the PgBouncer side: add a session-mode database entry or user (pool_mode=session) for this job, or have the job use a transaction-level lock (pg_try_advisory_xact_lock inside one transaction)."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1496,
+      "output_tokens": 767
+    },
+    "cost_usd": 0.010662,
+    "seconds": 7.5
+  }
+]

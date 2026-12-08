@@ -1,0 +1,117 @@
+[
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "`Item.objects.iterator()` opens a server-side cursor, and PgDog in transaction mode with round-robin load balancing can send the later FETCH to a different server connection (or replica) that never had the cursor, so it 'does not exist'. Setting DISABLE_SERVER_SIDE_CURSORS makes Django read results with ordinary client-side queries, which works through a transaction pooler, as Django's docs recommend. The trade-off is that each query's full result set is fetched into client memory instead of being streamed in chunks of 100."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1248,
+      "output_tokens": 868
+    },
+    "cost_usd": 0.022352,
+    "seconds": 13.3
+  },
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 2,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "PgDog is in transaction pooling mode and load-balances reads across the primary and the replica. Django's iterator() declares a server-side cursor on one backend connection, and each later FETCH can be routed to a different backend where that cursor or portal does not exist. Setting DISABLE_SERVER_SIDE_CURSORS makes iterator() use an ordinary client-side cursor, so every query is self-contained and the error goes away, though each query's full result is now loaded into client memory instead of being streamed in chunks."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1248,
+      "output_tokens": 932
+    },
+    "cost_usd": 0.023632,
+    "seconds": 14.4
+  },
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 3,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "Item.objects.iterator() uses a named server-side cursor, and each FETCH from it must reach the same Postgres backend that ran the DECLARE. In PgDog's transaction mode, with load balancing across the primary and the replica, concurrent clients get their queries spread over different backends, so the cursor or portal is not there. Setting DISABLE_SERVER_SIDE_CURSORS makes iterator() use a normal client-side cursor that needs no backend state between queries, but the full result set is then loaded into client memory (chunk_size only batches the processing); if that is too much for this big table, switching USER to the pgdog_session user would keep streaming instead."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1248,
+      "output_tokens": 1205
+    },
+    "cost_usd": 0.029092,
+    "seconds": 16.8
+  },
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 4,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "Item.objects.iterator() opens a named server-side cursor, then fetches from it in later statements. The default pgdog user is transaction-pooled and load-balanced across primary and replica, so those fetches can land on a different server connection where the cursor or portal does not exist; this shows up once several copies compete for connections. Connecting as the existing session-mode user pgdog_session keeps one server connection for the whole Django connection, so the cursor survives and rows still stream in chunks (setting DISABLE_SERVER_SIDE_CURSORS=true would also fix it, but the driver would then load the whole result into memory)."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1248,
+      "output_tokens": 980
+    },
+    "cost_usd": 0.024592,
+    "seconds": 14.9
+  },
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 5,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "Item.objects.iterator() opens a named server-side cursor (DECLARE ... WITH HOLD) and then sends FETCH statements. PgDog in transaction mode, round-robining between the primary and the replica, can route those FETCHes to a different backend connection where the cursor or portal does not exist. Setting DISABLE_SERVER_SIDE_CURSORS makes Django use ordinary client-side cursors, which is Django's documented fix for transaction-mode poolers; it costs some client memory per query, and switching USER to the session-mode user pgdog_session would be an alternative."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1248,
+      "output_tokens": 636
+    },
+    "cost_usd": 0.017712,
+    "seconds": 11.5
+  }
+]

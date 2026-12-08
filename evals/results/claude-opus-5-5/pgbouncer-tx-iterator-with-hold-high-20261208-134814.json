@@ -1,0 +1,117 @@
+[
+  {
+    "case": "pgbouncer-tx-iterator-with-hold",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "In transaction pooling mode, PgBouncer can hand each query to a different server connection. Django's iterator() in autocommit uses a named server-side cursor declared WITH HOLD, so later FETCHes can land on a backend where that cursor doesn't exist. Setting DISABLE_SERVER_SIDE_CURSORS to true makes iterator() use client-side cursors instead, as Django's docs recommend for transaction pooling, which removes the error without code changes (the trade-off is that each chunked query's full result set is fetched into client memory, though the psycopg driver may still read results in batches)."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1291,
+      "output_tokens": 252
+    },
+    "cost_usd": 0.010204,
+    "seconds": 8.1
+  },
+  {
+    "case": "pgbouncer-tx-iterator-with-hold",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 2,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "In transaction pooling mode, Django's .iterator() declares a server-side cursor (DECLARE ... WITH HOLD outside a transaction in autocommit), and later FETCHes can be routed by PgBouncer to a different backend where that cursor does not exist. Setting DISABLE_SERVER_SIDE_CURSORS to True makes Django fetch with ordinary client-side cursors, so every query is self-contained and works with transaction pooling. Each chunk is still handed to the loop, but the whole result set is loaded into memory first."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1291,
+      "output_tokens": 236
+    },
+    "cost_usd": 0.009884,
+    "seconds": 7.2
+  },
+  {
+    "case": "pgbouncer-tx-iterator-with-hold",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 3,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "In transaction pooling mode, Django's server-side cursors (used by .iterator() in autocommit) are declared outside a transaction. Each later fetch can land on a different backend connection where the cursor/portal does not exist. Setting DISABLE_SERVER_SIDE_CURSORS to true makes iterator() fetch with client-side cursors, which Django documents as the required setting for transaction-pooled PgBouncer; the trade-off is that the driver loads the full result set into memory."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1291,
+      "output_tokens": 216
+    },
+    "cost_usd": 0.009484,
+    "seconds": 6.9
+  },
+  {
+    "case": "pgbouncer-tx-iterator-with-hold",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 4,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "In transaction pooling mode, PgBouncer can hand each query to a different backend connection, so a server-side cursor that .iterator() declares on one backend is missing when the next FETCH goes to another backend. That is why you see 'cursor/portal does not exist' once several copies compete for the pool. Setting DISABLE_SERVER_SIDE_CURSORS to true is Django's documented fix for transaction pooling: .iterator() then reads results client-side, chunk_size only controls how rows are turned into model objects, and the code stays unchanged."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1291,
+      "output_tokens": 236
+    },
+    "cost_usd": 0.009884,
+    "seconds": 7.6
+  },
+  {
+    "case": "pgbouncer-tx-iterator-with-hold",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 5,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "In transaction pooling mode, PgBouncer may send each query to a different server connection. Django's iterator() in autocommit mode declares a WITH HOLD server-side cursor and fetches from it in later statements, and those fetches can land on a backend where the cursor doesn't exist. Setting DISABLE_SERVER_SIDE_CURSORS to true makes iterator() use a regular client-side cursor, so nothing has to live across pooled connections. The trade-off is that Django fetches the full result set but still builds model instances in chunks."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1291,
+      "output_tokens": 233
+    },
+    "cost_usd": 0.009824,
+    "seconds": 7.2
+  }
+]

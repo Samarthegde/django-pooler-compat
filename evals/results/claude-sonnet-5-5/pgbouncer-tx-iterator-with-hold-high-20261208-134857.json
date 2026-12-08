@@ -1,0 +1,117 @@
+[
+  {
+    "case": "pgbouncer-tx-iterator-with-hold",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "Django's iterator() uses a named server-side cursor, and under PgBouncer transaction pooling the later FETCH calls can land on a different server connection where that cursor or portal doesn't exist. Setting DISABLE_SERVER_SIDE_CURSORS to true makes Django use client-side cursors, so the loop works through the pooler without code changes. The cost is that the driver loads the full result set into client memory instead of streaming it from the server in chunks."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1291,
+      "output_tokens": 404
+    },
+    "cost_usd": 0.006622,
+    "seconds": 9.7
+  },
+  {
+    "case": "pgbouncer-tx-iterator-with-hold",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 2,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "PgBouncer is in transaction pooling mode, so the named server-side cursor that iterator() declares can be fetched from a different backend connection than the one that created it. That is why concurrent runs fail with 'cursor does not exist' or 'portal does not exist'. Setting DISABLE_SERVER_SIDE_CURSORS to true makes Django use client-side cursors, and iterator() still works without any code change."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1291,
+      "output_tokens": 372
+    },
+    "cost_usd": 0.006302,
+    "seconds": 8.3
+  },
+  {
+    "case": "pgbouncer-tx-iterator-with-hold",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 3,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "iterator() uses server-side (named) cursors, which live on one Postgres backend connection. In PgBouncer transaction pooling, later fetches can be routed to a different backend, so the cursor or portal is not found. Setting DISABLE_SERVER_SIDE_CURSORS to true makes Django fetch results with client-side cursors, which is safe with transaction pooling and needs no code change."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1291,
+      "output_tokens": 309
+    },
+    "cost_usd": 0.005672,
+    "seconds": 7.7
+  },
+  {
+    "case": "pgbouncer-tx-iterator-with-hold",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 4,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "In transaction pooling mode, PgBouncer can hand each statement to a different server connection, so the named server-side cursor that iterator() declares is not there when the next chunk is fetched. Setting DISABLE_SERVER_SIDE_CURSORS to true makes Django use normal client-side cursors, so iterator() still works through the pooler. The catch is that the driver loads the whole result set into client memory, and chunk_size then only controls how Django builds model instances."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1291,
+      "output_tokens": 366
+    },
+    "cost_usd": 0.006242,
+    "seconds": 8.5
+  },
+  {
+    "case": "pgbouncer-tx-iterator-with-hold",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 5,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "With PgBouncer in transaction pooling mode, Django's iterator() uses a named server-side cursor, and consecutive fetches can be routed to different server connections, so the cursor or portal is not found. Setting DISABLE_SERVER_SIDE_CURSORS to true makes Django fetch with client-side cursors, so iterator() still works with chunk_size and no code change. The app keeps going through PgBouncer."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1291,
+      "output_tokens": 341
+    },
+    "cost_usd": 0.005992,
+    "seconds": 7.1
+  }
+]

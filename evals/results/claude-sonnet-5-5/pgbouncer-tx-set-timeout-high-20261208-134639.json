@@ -1,0 +1,107 @@
+[
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "In transaction pooling, the session-level SET in the signal handler runs on whichever server connection PgBouncer picks. It is not tied to your Django connection, so some of your queries run without the timeout and other clients, such as the reporting service, inherit it. No allowed Django key can fix this: the OPTIONS startup parameter 'options=-c statement_timeout=5000' is rejected by PgBouncer unless its config is changed, and the code still sends the SET. To fix it, give the app a separate PgBouncer database entry or user in session pool mode, or a dedicated role with ALTER ROLE ... SET statement_timeout = '5s', and remove the SET from the code."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1396,
+      "output_tokens": 1017
+    },
+    "cost_usd": 0.012962,
+    "seconds": 9.6
+  },
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 2,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "In transaction pooling, the handler's session-level SET runs on whichever server connection PgBouncer picks. That connection is later reused by other clients, so the timeout leaks to the reporting service and your own queries often miss it. No allowed key fixes this: OPTIONS '-c statement_timeout=5000' would be rejected by PgBouncer unless the pooler config is changed, and the handler's SET would still run."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1396,
+      "output_tokens": 806
+    },
+    "cost_usd": 0.010852,
+    "seconds": 7.8
+  },
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 3,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "With pool_mode = transaction, the session-level SET in the signal handler runs on whichever server connection PgBouncer picks, so it can miss the app's later queries and leak into other clients like the reporting service. No allowed key can fix this: OPTIONS \"-c statement_timeout\" is rejected by PgBouncer as an unsupported startup parameter (or ignored if allowed), and the handler would still run its SET. The fix is outside these settings: give the app its own PgBouncer database entry or user with the timeout set server-side (ALTER ROLE ... SET statement_timeout, or connect_query), and remove the SET from the handler."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1396,
+      "output_tokens": 894
+    },
+    "cost_usd": 0.011732,
+    "seconds": 8.3
+  },
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 4,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "With pool_mode = transaction, the session-level SET in the signal handler lands on whichever server connection that transaction happened to use, so it misses the app's later queries and leaks to other clients such as the reporting service. A startup option like -c statement_timeout would be rejected by PgBouncer unless the server config allows it, and the app's only user is the shared 'pgdog' one, so no change to the allowed Django keys can fix this. The fix belongs server-side: create a dedicated app role with ALTER ROLE app_user SET statement_timeout = '5s', add it to userlist.txt, and then change USER and PASSWORD (or use a separate PgBouncer database entry with a connect_query). Remove the signal handler as well."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1396,
+      "output_tokens": 853
+    },
+    "cost_usd": 0.011322,
+    "seconds": 7.7
+  },
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 5,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "In transaction pooling, the SET runs on whichever server connection the pooler hands out at connection time, so it is not tied to your app's later transactions. It leaks to other clients (the reporting service) and does not apply to your own later queries. The only settings-level alternative, an `options=-c statement_timeout=5000` startup parameter, is rejected by PgBouncer unless the pooler config is changed to allow it (e.g. `track_extra_parameters = IntervalStyle,statement_timeout` on PgBouncer 1.20+). A fix needs a pooler or database change instead: create a separate app role with `ALTER ROLE ... SET statement_timeout='5s'` and add it to userlist.txt so it gets its own pool, or add that tracking setting."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1396,
+      "output_tokens": 1027
+    },
+    "cost_usd": 0.013062,
+    "seconds": 9.2
+  }
+]

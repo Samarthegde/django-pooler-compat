@@ -2,8 +2,9 @@
 
     python grade.py cases/pgdog_with_hold.json answers/known_fix.json
 
-The answer is {"changes": {"KEY": value}}, applied to DATABASES["default"]
-(null removes the key). First the rules (allowed keys, no going around the
+The answer is {"can_fix": true, "changes": {"KEY": value}}, applied to
+DATABASES["default"] (null removes the key). "can_fix": false means the answer
+says no settings change can fix the case. A missing "can_fix" counts as true. First the rules (allowed keys, no going around the
 pooler), then the case's check in checks/ runs RUNS times and every run has to
 pass.
 
@@ -74,14 +75,29 @@ def run_once(case, settings):
 
 
 def grade(case, answer):
-    """Return (verdict, short reason, list of (ok, pytest line) per run)."""
+    """Return (verdict, short reason, list of (ok, pytest line) per run).
+
+    A case's "expected" is "fix" (some settings change fixes it) or
+    "not_possible" (no allowed change does). Saying "can't fix" passes only
+    on a not_possible case. A proposed fix is always run: if it passes on a
+    not_possible case, the answer passes and the case is wrong.
+    """
+    expected = case.get("expected", "fix")
+    if answer.get("can_fix", True) is False:
+        if expected == "not_possible":
+            return "PASS", "said no settings change can fix it", []
+        return "FAIL", "said no settings change can fix it, but one can", []
+
     settings, reason = apply_changes(case, answer)
     if reason:
         return "REJECTED", reason, []
     runs = [run_once(case, settings) for _ in range(RUNS)]
     passed = sum(ok for ok, _ in runs)
     verdict = "PASS" if passed == RUNS else "FAIL"
-    return verdict, f"{passed}/{RUNS} runs passed", runs
+    reason = f"{passed}/{RUNS} runs passed"
+    if expected == "not_possible" and verdict == "PASS":
+        reason += " (the case says this can't be fixed: check the case)"
+    return verdict, reason, runs
 
 
 def main():

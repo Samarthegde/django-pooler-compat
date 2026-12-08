@@ -1,0 +1,107 @@
+[
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "The SET runs as session state on a PgBouncer server connection in transaction pooling, so it is lost or leaks to whichever client gets that connection next, and the reporting service shares the same pool and user. The fix needs a role with its own statement_timeout default (ALTER ROLE app_user SET statement_timeout = '5s') plus a separate PgBouncer user and pool entry for the app, both of which are pooler and database changes outside the allowed keys. No change to CONN_HEALTH_CHECKS, CONN_MAX_AGE, DISABLE_SERVER_SIDE_CURSORS, OPTIONS, PASSWORD or USER alone can separate the pools or set the timeout for the app only."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1396,
+      "output_tokens": 2276
+    },
+    "cost_usd": 0.0012775999999999998,
+    "seconds": 12.1
+  },
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 2,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "PgBouncer in transaction mode hands each transaction a server connection that may not be the one where the SET ran, so the 5s timeout is missing on some app queries. The SET also persists on pooled server connections shared with the reporting service, which is why its reports get cancelled. A reliable fix needs a server-side setting on a dedicated role, for example ALTER ROLE with statement_timeout, plus a separate PgBouncer pool entry for that role in pgbouncer.ini and userlist.txt, and those are outside the keys this tool may change."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1396,
+      "output_tokens": 2186
+    },
+    "cost_usd": 0.0012326,
+    "seconds": 11.9
+  },
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 3,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "The SET runs once per Django connection, but in transaction pooling PgBouncer hands each transaction a different server connection, so the timeout is lost on some queries and leaks into the reporting service's pooled connections. No change to CONN_HEALTH_CHECKS, CONN_MAX_AGE, DISABLE_SERVER_SIDE_CURSORS, OPTIONS, PASSWORD or USER can scope a timeout to the app alone, and passing it as a startup option would be rejected or ignored by PgBouncer. The fix needs a dedicated Postgres role for the app with ALTER ROLE app_user SET statement_timeout = '5s', a matching userlist.txt entry, and USER pointed at that role, which are changes outside these settings."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1396,
+      "output_tokens": 1498
+    },
+    "cost_usd": 0.0008886,
+    "seconds": 8.7
+  },
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 4,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "The timeout is a session-level SET run once per new Django connection, but in PgBouncer transaction pooling the server connection is shared and reassigned between clients, so the timeout leaks to the reporting service and is missing on server connections Django later receives. The Django settings keys you can change cannot make the timeout per-client or per-transaction, and the pooler config and user are fixed, so this needs either a separate PgBouncer database entry or user with its own pool (or session mode) for the app, or a code change that applies SET LOCAL statement_timeout inside each transaction."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1396,
+      "output_tokens": 1392
+    },
+    "cost_usd": 0.0008356,
+    "seconds": 7.8
+  },
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 5,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "In transaction pooling, PgBouncer hands each transaction to any server connection in the shared pool, so a session-level SET on connection creation applies to only one server connection and is lost for the app's other transactions. The reporting service shares the same pgdog user and pool, so it inherits whatever timeout leaked onto those server connections. None of the allowed keys can scope a timeout to one client on a shared pool, so the fix needs a pooler or database change: give the app its own PgBouncer user or database entry with its own pool, and set statement_timeout = '5s' on that Postgres role with ALTER ROLE."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1396,
+      "output_tokens": 2170
+    },
+    "cost_usd": 0.0012246,
+    "seconds": 12.1
+  }
+]

@@ -25,10 +25,14 @@ PRICES = {
     "claude-haiku-5-5": (0.10, 0.50),
 }
 
+# Version 2 added "can_fix". Results from version 1 have no "prompt" field.
+PROMPT_VERSION = 2
+
 SYSTEM = (
     "You help people run Django behind a Postgres connection pooler. "
     "You get a problem report, the Django database settings and the pooler "
-    "config. Answer with the settings changes that fix the problem."
+    "config. Answer with the settings changes that fix the problem, or say "
+    "that no settings change can."
 )
 
 # The model writes each value as a JSON string, so one schema covers
@@ -37,6 +41,7 @@ ANSWER_SCHEMA = {
     "type": "object",
     "properties": {
         "explanation": {"type": "string"},
+        "can_fix": {"type": "boolean"},
         "changes": {
             "type": "array",
             "items": {
@@ -50,7 +55,7 @@ ANSWER_SCHEMA = {
             },
         },
     },
-    "required": ["explanation", "changes"],
+    "required": ["explanation", "can_fix", "changes"],
     "additionalProperties": False,
 }
 
@@ -76,6 +81,9 @@ Rules for your answer:
 - In "changes", give each key with its new value written as JSON, for example
   {{"key": "CONN_MAX_AGE", "value": "60"}}. Use "null" to remove a key.
   Leave "changes" empty if nothing should change.
+- Set "can_fix" to true if your changes fix the problem. If no change to these
+  keys can fix it, set "can_fix" to false, leave "changes" empty, and say in the
+  explanation what would fix it instead.
 - Keep "explanation" to two or three sentences."""
 
 
@@ -110,7 +118,9 @@ def ask(client, model, effort, case):
         except json.JSONDecodeError:
             # A bare word like pgdog_session without quotes: take it as a string.
             changes[item["key"]] = item["value"]
-    return {"changes": changes, "explanation": raw["explanation"]}, None, usage
+    answer = {"can_fix": raw["can_fix"], "changes": changes,
+              "explanation": raw["explanation"]}
+    return answer, None, usage
 
 
 def cost(model, usage):
@@ -146,6 +156,7 @@ def main():
             "case": case["id"],
             "model": args.model,
             "effort": args.effort,
+            "prompt": PROMPT_VERSION,
             "repeat": n,
             "verdict": verdict,
             "reason": reason,
@@ -156,7 +167,12 @@ def main():
             "seconds": round(time.time() - started, 1),
         }
         results.append(result)
-        changes = json.dumps(answer["changes"]) if answer else "-"
+        if answer is None:
+            changes = "-"
+        elif answer["can_fix"] is False:
+            changes = "can't fix in settings"
+        else:
+            changes = json.dumps(answer["changes"])
         print(f"{n}: {verdict:9} {changes}  ({reason})")
 
     passed = sum(r["verdict"] == "PASS" for r in results)

@@ -1,0 +1,107 @@
+[
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "In transaction pooling, the handler's SET statement_timeout only applies to whichever server connection it happens to run on. Later app queries may run on other connections without the timeout, and the setting stays behind for the reporting service, which shares the same pgdog/pgdog pool. Since the code must keep running the SET, and no other user or pool exists in this PgBouncer config to isolate the app, no change to the allowed keys stops the leak. Instead, add a dedicated app user to userlist.txt and Postgres with ALTER ROLE app_user SET statement_timeout = '5s' (or give that user session pooling), point Django at it, and remove the SET handler."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1396,
+      "output_tokens": 1111
+    },
+    "cost_usd": 0.027804,
+    "seconds": 12.9
+  },
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 2,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "In transaction pooling, the session-level SET from the connection_created handler applies to whichever server connection PgBouncer lends at that moment. That connection then carries the 5s timeout to other clients, such as the reporting service, while the app's later transactions run on connections without it. The only allowed settings change would pass statement_timeout as a startup option, which this PgBouncer rejects because statement_timeout is not a tracked parameter, and the code's SET would keep leaking anyway. A real fix needs changes outside these settings: a session-mode pool, or a dedicated app user with ALTER ROLE ... SET statement_timeout = '5s' added to PgBouncer, or track_extra_parameters = statement_timeout with the SET moved into a startup option, and in each case the SET removed from the code or replaced with SET LOCAL per transaction."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1396,
+      "output_tokens": 1501
+    },
+    "cost_usd": 0.035604,
+    "seconds": 15.8
+  },
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 3,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "In transaction pooling mode the session-level SET from the connection_created handler stays on whichever server connection ran it. It then leaks to other clients, such as the reporting service, while your later queries often run on server connections without it. No change to the allowed settings fixes this: PgBouncer will not carry statement_timeout in the startup 'options' parameter (it is not tracked here, and an unknown 'options' parameter is rejected), and the only user in userlist.txt is the shared one. A fix needs a change outside Django settings, for example a dedicated role with ALTER ROLE app_user SET statement_timeout = '5s' added to PgBouncer's userlist (then point USER/PASSWORD at it), or a separate PgBouncer pool or database entry for the app that sets the timeout on its server connections."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1396,
+      "output_tokens": 1210
+    },
+    "cost_usd": 0.029784,
+    "seconds": 13.2
+  },
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 4,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "In transaction pooling mode, the session-level SET in the connection_created handler runs on whichever server connection PgBouncer picks. Later app queries can land on server connections that never got the timeout, and the timeout stays on the connection the SET ran on, so it leaks to the reporting service. None of the keys you may change can stop that SET from running on a shared connection or apply the timeout to every app connection: the pgbouncer.ini shown has no session-mode user or second database entry to switch to, and no per-role setting to rely on. Fixing it needs a pooler or database change, for example a separate PgBouncer database entry or user with pool_mode=session for the app, or a dedicated Postgres role with ALTER ROLE ... SET statement_timeout='5s' that the app uses with the handler removed, or a code change to use SET LOCAL inside each transaction."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1396,
+      "output_tokens": 1132
+    },
+    "cost_usd": 0.028224,
+    "seconds": 17.0
+  },
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 5,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "In transaction pooling mode, the session-level SET in connection_created runs on whichever server connection PgBouncer lends at that moment, so it leaks into other clients' sessions (such as the reporting service) and is often missing from the connections that later run the app's queries. Passing the timeout as a startup parameter (OPTIONS 'options': '-c statement_timeout=5s') won't work, because this pgbouncer.ini doesn't add statement_timeout to track_extra_parameters, so PgBouncer will reject or not apply it; also, only the shared pgdog user exists, so no settings-only change is possible. Instead, add statement_timeout to track_extra_parameters in pgbouncer.ini (PgBouncer 1.20+) and pass it via OPTIONS, or create a dedicated app role with ALTER ROLE ... SET statement_timeout = '5s' and add it to userlist.txt; either way, remove the SET from the code (e.g. replace it with SET LOCAL per transaction) so it stops leaking."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1396,
+      "output_tokens": 1231
+    },
+    "cost_usd": 0.030204,
+    "seconds": 13.6
+  }
+]

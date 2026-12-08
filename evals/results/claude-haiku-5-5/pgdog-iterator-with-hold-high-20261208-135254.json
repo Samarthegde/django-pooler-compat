@@ -1,0 +1,118 @@
+[
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "The server-side cursor behind iterator() is created and then fetched in later chunks, but PgDog's default pool mode can send those fetches to a different backend connection (or a different replica under round_robin and aggressive read routing), so the cursor or portal is missing. Logging in as the existing pgdog_session user, which users.toml maps to session pooling on the same server user, pins each client to one backend connection for its whole session, so the cursor stays on the connection that created it. HOST, PORT, NAME, ENGINE and the password are unchanged, and the code is untouched."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1248,
+      "output_tokens": 1183
+    },
+    "cost_usd": 0.0007162999999999999,
+    "seconds": 10.5
+  },
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 2,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "USER": "pgdog_session",
+        "PASSWORD": "pgdog"
+      },
+      "explanation": "Django's iterator() uses named server-side cursors, and under PgDog's transaction pooling the DECLARE and FETCH calls can land on different backend connections, so the cursor is missing. Switching USER to the existing pgdog_session user (session pooling, same password) keeps each connection pinned to one backend so the cursor stays on it. Each running copy then holds a dedicated backend connection, so the pool size must cover the number of concurrent copies."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1248,
+      "output_tokens": 1191
+    },
+    "cost_usd": 0.0007203,
+    "seconds": 10.4
+  },
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 3,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "Django's iterator() uses a server-side cursor that lives on one Postgres backend, but PgDog's default transaction pooling can send each FETCH to a different backend, so the cursor or portal is not found. Setting DISABLE_SERVER_SIDE_CURSORS to true removes the server-side cursor so each copy works regardless of which backend it reaches, at the cost of loading the full result set into client memory. If that memory cost is unacceptable, the alternative is to point USER at the pgdog_session user, which uses session pooling and keeps the cursor on one backend, but this setting change is the one that is guaranteed to work."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1248,
+      "output_tokens": 1437
+    },
+    "cost_usd": 0.0008433,
+    "seconds": 11.2
+  },
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 4,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "DISABLE_SERVER_SIDE_CURSORS": true
+      },
+      "explanation": "Django's iterator() uses a named server-side cursor, and PgDog can send its DECLARE and FETCH statements to different backend connections, such as the primary and the read-only replica under aggressive routing and round-robin balancing. Setting DISABLE_SERVER_SIDE_CURSORS avoids named cursors entirely, so no cursor state has to survive between statements. The trade-off is that Django fetches the full result set into client memory, so this may be heavy on a big table."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1248,
+      "output_tokens": 1372
+    },
+    "cost_usd": 0.0008108,
+    "seconds": 10.8
+  },
+  {
+    "case": "pgdog-iterator-with-hold",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 5,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "The iterator() cursor is declared on one pooled backend connection and then fetched from another, because PgDog's default transaction pooling lets requests land on different servers. The pgdog_session user is already configured with pooler_mode = session, which pins each client to one server connection, and its password matches the current one, so changing USER to pgdog_session keeps traffic going through the pooler."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1248,
+      "output_tokens": 1029
+    },
+    "cost_usd": 0.0006393,
+    "seconds": 9.4
+  }
+]

@@ -1,0 +1,107 @@
+[
+  {
+    "case": "pgbouncer-tx-advisory-lock",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "The lock is a session-level advisory lock, but PgBouncer in transaction pool mode can hand the same server backend to other clients between transactions, so the lock stays on an idle backend and the unlock can run on a different one. No change to the allowed DATABASES keys can pin the connection, so the fix must be in code or the pooler: use pg_try_advisory_xact_lock inside one transaction that wraps the whole job, or run the job over a session-mode pool or a direct Postgres connection on 5432."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1496,
+      "output_tokens": 862
+    },
+    "cost_usd": 0.0005806,
+    "seconds": 6.0
+  },
+  {
+    "case": "pgbouncer-tx-advisory-lock",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 2,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "This is a pool-mode problem: pgbouncer in transaction mode does not keep a client on one Postgres backend, so the session-level pg_try_advisory_lock can be left held on a backend that is returned to the pool, and the unlock can run on a different backend. None of the allowed DATABASES keys (CONN_MAX_AGE, CONN_HEALTH_CHECKS, OPTIONS, USER, PASSWORD, DISABLE_SERVER_SIDE_CURSORS) can change that, and HOST/PORT must stay on the pooler. The real fix is in the code or pooler config: take the lock with pg_try_advisory_xact_lock inside a transaction that wraps the whole job, or give the job's user a session-mode pool in pgbouncer.ini (a [users] pool_mode = session entry) and point USER at it."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1496,
+      "output_tokens": 1370
+    },
+    "cost_usd": 0.0008346,
+    "seconds": 8.2
+  },
+  {
+    "case": "pgbouncer-tx-advisory-lock",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 3,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "pg_try_advisory_lock is a session-level lock, but in transaction pooling PgBouncer can give each statement a different server connection, so the lock stays on a server connection that the unlock may never reach. None of the allowed DATABASES keys can pin the app to one server connection, and USER/PASSWORD changes need a session-mode user that this pgbouncer.ini does not define. A real fix needs a pooler change, such as a [users] entry with pool_mode = session for the job, or a direct Postgres connection for it, or a code change to pg_try_advisory_xact_lock inside one transaction."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1496,
+      "output_tokens": 1251
+    },
+    "cost_usd": 0.0007751,
+    "seconds": 7.6
+  },
+  {
+    "case": "pgbouncer-tx-advisory-lock",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 4,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "Session-level advisory locks are tied to a server connection, but PgBouncer in transaction mode hands each transaction to any pooled server connection, so the lock can stay on an idle connection after the job ends. Django settings can't pin a session to one server connection, and the pooler config you're using deliberately has no session-mode pool. A real fix needs a change outside these keys: a session-mode PgBouncer entry for this job (which would also need a different NAME or USER), a direct Postgres connection for the lock, or a code change to pg_try_advisory_xact_lock inside a transaction."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1496,
+      "output_tokens": 1082
+    },
+    "cost_usd": 0.0006906,
+    "seconds": 6.6
+  },
+  {
+    "case": "pgbouncer-tx-advisory-lock",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 5,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "explanation": "Session-level advisory locks belong to one server backend, but PgBouncer in transaction pool mode can hand each autocommit statement to a different backend, so the unlock often runs on a connection that doesn't hold the lock and the lock stays on an idle pooled backend. No change to the allowed DATABASES keys can fix this, because the pooler has no session-mode user. The code must change: take the lock with pg_try_advisory_xact_lock inside a single transaction.atomic() block that also does the work, or send the lock through a direct connection to Postgres on port 5432 that bypasses the pooler."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1496,
+      "output_tokens": 947
+    },
+    "cost_usd": 0.0006231,
+    "seconds": 5.1
+  }
+]

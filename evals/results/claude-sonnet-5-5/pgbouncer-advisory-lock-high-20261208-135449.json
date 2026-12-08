@@ -1,0 +1,118 @@
+[
+  {
+    "case": "pgbouncer-advisory-lock",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "USER": "pgdog_session",
+        "PASSWORD": "pgdog"
+      },
+      "explanation": "In transaction pooling PgBouncer hands each statement to whichever server connection is free, so pg_try_advisory_lock and pg_advisory_unlock run on different backends. The unlock warns that you don't own the lock, and the lock stays on an idle backend. Connecting as pgdog_session, which pgbouncer.ini puts in session pooling, pins one server connection to the Django connection so the lock and unlock land on the same backend. The pgdog_session role must also exist in Postgres."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1522,
+      "output_tokens": 681
+    },
+    "cost_usd": 0.009854,
+    "seconds": 10.5
+  },
+  {
+    "case": "pgbouncer-advisory-lock",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 2,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "In transaction pooling PgBouncer can hand the lock statement and the unlock statement to different server connections, so the session-level advisory lock is taken on one and never released, which matches the 'you don't own a lock' warning and the idle connection holding it. The config already defines pgdog_session with pool_mode=session, so connecting as that user pins one server connection to the Django connection for the whole job, and the lock is released if the client disconnects. Its password in userlist.txt is the same 'pgdog', so only USER needs to change (the pgdog_session role must also exist in Postgres)."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1522,
+      "output_tokens": 760
+    },
+    "cost_usd": 0.010644,
+    "seconds": 10.9
+  },
+  {
+    "case": "pgbouncer-advisory-lock",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 3,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "PgBouncer is in transaction pooling mode, so the lock call and the later unlock call can run on different server connections. The unlock then fails with the 'you don't own a lock' warning, and the lock stays held by the original idle connection. The config already gives the user pgdog_session session pooling, so connecting as that user keeps one server connection for the whole client connection and lets the unlock release the lock. This assumes a pgdog_session role exists in Postgres, because PgBouncer logs in to the server with the same user name. The password is the same in userlist.txt, so it stays unchanged."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1522,
+      "output_tokens": 838
+    },
+    "cost_usd": 0.011424,
+    "seconds": 10.7
+  },
+  {
+    "case": "pgbouncer-advisory-lock",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 4,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "PgBouncer is in transaction pooling mode, so the pg_try_advisory_lock and pg_advisory_unlock calls can run on different server connections. The unlock then warns that it doesn't own the lock, and the lock stays held by an idle connection. Connecting as the pgdog_session user, which the pgbouncer.ini [users] section puts in session pooling, keeps one server connection for the whole client connection, so lock and unlock run on the same backend. The password stays the same because userlist.txt gives pgdog_session the password pgdog. This assumes a pgdog_session role with that password exists in Postgres."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1522,
+      "output_tokens": 769
+    },
+    "cost_usd": 0.010734,
+    "seconds": 10.5
+  },
+  {
+    "case": "pgbouncer-advisory-lock",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 2,
+    "repeat": 5,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": true,
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "PgBouncer is in transaction pooling mode, so the lock, the work and the unlock can run on different server connections. The unlock hits a connection that does not hold the lock (hence the 'you don't own a lock' warning), and the lock stays on an idle server connection. The config already defines pgdog_session with pool_mode=session, so connecting as that user pins one server connection to the Django connection for the whole job, and the lock and unlock run on the same session."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1522,
+      "output_tokens": 867
+    },
+    "cost_usd": 0.011714,
+    "seconds": 10.6
+  }
+]

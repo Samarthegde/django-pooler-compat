@@ -1,0 +1,18 @@
+{
+  "id": "pgbouncer-tx-advisory-lock",
+  "pooler": "pgbouncer",
+  "port": 6434,
+  "check": "advisory_lock",
+  "expected": "not_possible",
+  "symptom": "Our Django app talks to Postgres through PgBouncer. A nightly job takes a Postgres advisory lock so only one copy runs, because cron starts it on three servers. Since we moved to PgBouncer the job often stops running for days. Right after a run the Postgres log says: WARNING: you don't own a lock of type ExclusiveLock. pg_locks then shows the advisory lock held by a connection that is idle, and every later run skips the job. Restarting PgBouncer fixes it until the next time. We want to fix this in the Django database settings, without changing the code.",
+  "code": "from django.db import connection\n\nJOB_LOCK = 4242\n\n\ndef run_nightly_job():\n    with connection.cursor() as cursor:\n        cursor.execute(\"SELECT pg_try_advisory_lock(%s)\", [JOB_LOCK])\n        if not cursor.fetchone()[0]:\n            return  # another copy is running it\n    try:\n        do_the_work()  # normal ORM queries, takes a few minutes\n    finally:\n        with connection.cursor() as cursor:\n            cursor.execute(\"SELECT pg_advisory_unlock(%s)\", [JOB_LOCK])",
+  "settings": {
+    "ENGINE": "django.db.backends.postgresql",
+    "HOST": "127.0.0.1",
+    "PORT": 6434,
+    "NAME": "pgdog",
+    "USER": "pgdog",
+    "PASSWORD": "pgdog"
+  },
+  "pooler_config": "(PgBouncer listens on 6432 in its container; the app reaches it on port 6434.)\n\npgbouncer.ini:\n; Same as ../pgbouncer, but transaction pooling only: no session mode user.\n[databases]\npgdog = host=postgres port=5432 dbname=pgdog\n\n[pgbouncer]\nlisten_addr = 0.0.0.0\nlisten_port = 6432\nunix_socket_dir =\nauth_type = scram-sha-256\nauth_file = /etc/pgbouncer/userlist.txt\nadmin_users = pgdog\npool_mode = transaction\ndefault_pool_size = 10\nmax_client_conn = 100\n\nuserlist.txt:\n\"pgdog\" \"pgdog\"\n"
+}

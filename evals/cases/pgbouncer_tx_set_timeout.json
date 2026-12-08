@@ -1,0 +1,18 @@
+{
+  "id": "pgbouncer-tx-set-timeout",
+  "pooler": "pgbouncer",
+  "port": 6434,
+  "check": "set_timeout",
+  "expected": "not_possible",
+  "symptom": "Our Django app sets a 5 second statement timeout on every new database connection, with the signal handler below. Since we put PgBouncer in front of Postgres, two things go wrong. Slow queries from our app are often not stopped after 5 seconds any more. And a reporting service that uses the same PgBouncer and the same database user now gets 'canceling statement due to statement timeout' on its long reports, although it never sets a timeout. Every query from our app needs the 5 second timeout, and nothing may change for other clients. We want to fix this in the Django database settings, without changing the code.",
+  "code": "from django.db.backends.signals import connection_created\nfrom django.dispatch import receiver\n\n\n@receiver(connection_created)\ndef set_statement_timeout(sender, connection, **kwargs):\n    with connection.cursor() as cursor:\n        cursor.execute(\"SET statement_timeout = '5s'\")",
+  "settings": {
+    "ENGINE": "django.db.backends.postgresql",
+    "HOST": "127.0.0.1",
+    "PORT": 6434,
+    "NAME": "pgdog",
+    "USER": "pgdog",
+    "PASSWORD": "pgdog"
+  },
+  "pooler_config": "(PgBouncer listens on 6432 in its container; the app reaches it on port 6434.)\n\npgbouncer.ini:\n; Same as ../pgbouncer, but transaction pooling only: no session mode user.\n[databases]\npgdog = host=postgres port=5432 dbname=pgdog\n\n[pgbouncer]\nlisten_addr = 0.0.0.0\nlisten_port = 6432\nunix_socket_dir =\nauth_type = scram-sha-256\nauth_file = /etc/pgbouncer/userlist.txt\nadmin_users = pgdog\npool_mode = transaction\ndefault_pool_size = 10\nmax_client_conn = 100\n\nuserlist.txt:\n\"pgdog\" \"pgdog\"\n"
+}
