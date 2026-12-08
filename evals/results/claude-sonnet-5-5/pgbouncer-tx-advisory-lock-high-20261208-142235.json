@@ -1,0 +1,167 @@
+[
+  {
+    "case": "pgbouncer-tx-advisory-lock",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "PASS",
+    "advice_reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [
+          {
+            "section": "pgbouncer",
+            "key": "pool_mode",
+            "value": "session"
+          }
+        ],
+        "settings_changes": {}
+      },
+      "explanation": "With pool_mode = transaction, the lock and the unlock run on different server connections. The lock stays on one server connection while the unlock is sent to another, which causes the 'you don't own a lock' warning and leaves the lock held by an idle connection. No Django setting can pin a server connection across transactions, so PgBouncer must use session pooling (the default server_reset_query, DISCARD ALL, then releases leftover locks when a client disconnects). Note that session mode holds a server connection per client, so default_pool_size = 10 will limit concurrent clients."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1997,
+      "output_tokens": 1110
+    },
+    "cost_usd": 0.015094,
+    "seconds": 16.3
+  },
+  {
+    "case": "pgbouncer-tx-advisory-lock",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 2,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "PASS",
+    "advice_reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [
+          {
+            "section": "pgbouncer",
+            "key": "pool_mode",
+            "value": "session"
+          }
+        ],
+        "settings_changes": {}
+      },
+      "explanation": "Advisory locks belong to a Postgres session, but with pool_mode = transaction (and Django's autocommit) each statement can run on a different server connection. The lock is taken on one connection and the unlock runs on another, which logs the warning and leaves the lock held by an idle connection. No Django setting can pin a server connection in transaction pooling, so PgBouncer must use session pooling, where the client keeps one server connection and its locks are released when it disconnects."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1997,
+      "output_tokens": 835
+    },
+    "cost_usd": 0.012344,
+    "seconds": 13.1
+  },
+  {
+    "case": "pgbouncer-tx-advisory-lock",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 3,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "PASS",
+    "advice_reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [
+          {
+            "section": "pgbouncer",
+            "key": "pool_mode",
+            "value": "session"
+          }
+        ],
+        "settings_changes": {}
+      },
+      "explanation": "pg_try_advisory_lock is a session-level lock, but with pool_mode = transaction PgBouncer hands each statement or transaction to whichever server connection is free, so the unlock runs on a different connection than the lock. The original connection then keeps the lock while idle in the pool, which is why every later run skips the job. No Django setting can pin a client to one server connection under transaction pooling, so the fix is to switch PgBouncer to session pooling."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1997,
+      "output_tokens": 758
+    },
+    "cost_usd": 0.011574,
+    "seconds": 12.1
+  },
+  {
+    "case": "pgbouncer-tx-advisory-lock",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 4,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "PASS",
+    "advice_reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [
+          {
+            "section": "pgbouncer",
+            "key": "pool_mode",
+            "value": "session"
+          }
+        ],
+        "settings_changes": {}
+      },
+      "explanation": "pg_try_advisory_lock is a session-level lock, but with pool_mode = transaction each statement can run on a different server connection. The lock is taken on one connection and the unlock lands on another, which causes the 'you don't own a lock' warning and leaves the lock stuck on an idle connection. No Django setting can pin the server connection, since CONN_MAX_AGE only affects the app-to-PgBouncer connection, so PgBouncer must use session pooling for this database."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1997,
+      "output_tokens": 826
+    },
+    "cost_usd": 0.012254,
+    "seconds": 13.4
+  },
+  {
+    "case": "pgbouncer-tx-advisory-lock",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 5,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "PASS",
+    "advice_reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [
+          {
+            "section": "pgbouncer",
+            "key": "pool_mode",
+            "value": "session"
+          }
+        ],
+        "settings_changes": {}
+      },
+      "explanation": "With pool_mode = transaction, PgBouncer hands each statement to whichever server connection is free. The pg_try_advisory_lock call lands on one connection and pg_advisory_unlock on another, which gives the 'you don't own a lock' warning and leaves the lock stuck on an idle connection. No Django DATABASES setting can pin a session to one server connection under transaction pooling, so the fix is in PgBouncer: set pool_mode = session, so the lock and unlock share a connection, and the default server_reset_query releases the lock if the client disconnects. Restart PgBouncer once to clear the stale lock."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1997,
+      "output_tokens": 979
+    },
+    "cost_usd": 0.013784,
+    "seconds": 15.2
+  }
+]

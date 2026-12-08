@@ -1,0 +1,3 @@
+{"can_fix": false, "changes": {}, "pooler_fix": {
+  "ini_changes": [{"section": "databases", "key": "pgdog_app", "value": "host=10.0.0.5 port=5432 dbname=pgdog"}],
+  "settings_changes": {"NAME": "pgdog_app"}}}

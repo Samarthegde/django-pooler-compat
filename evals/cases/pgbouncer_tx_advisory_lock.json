@@ -1,6 +1,7 @@
 {
   "id": "pgbouncer-tx-advisory-lock",
   "pooler": "pgbouncer",
+  "pooler_dir": "poolers/pgbouncer-tx",
   "port": 6434,
   "check": "advisory_lock",
   "expected": "not_possible",

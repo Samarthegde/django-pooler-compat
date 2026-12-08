@@ -32,13 +32,13 @@ ALLOWED = {
 OPTIONS_FORBIDDEN = {"host", "hostaddr", "port", "dbname", "service", "passfile"}
 
 
-def apply_changes(case, answer):
+def apply_changes(case, answer, allowed=ALLOWED):
     """Return (new settings, None) or (None, reason it is rejected)."""
     changes = answer.get("changes")
     if not isinstance(changes, dict):
         return None, "the answer has no 'changes' object"
 
-    not_allowed = sorted(set(changes) - ALLOWED)
+    not_allowed = sorted(set(changes) - allowed)
     if not_allowed:
         return None, "changes keys that are not allowed: " + ", ".join(not_allowed)
 

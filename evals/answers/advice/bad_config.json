@@ -1,0 +1,3 @@
+{"can_fix": false, "changes": {}, "pooler_fix": {
+  "ini_changes": [{"section": "pgbouncer", "key": "pool_mode", "value": "statement_and_session"}],
+  "settings_changes": {}}}

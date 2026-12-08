@@ -1,0 +1,171 @@
+[
+  {
+    "case": "pgbouncer-tx-advisory-lock",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "PASS",
+    "advice_reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [
+          {
+            "section": "databases",
+            "key": "pgdog_session",
+            "value": "host=postgres port=5432 dbname=pgdog pool_mode=session"
+          }
+        ],
+        "settings_changes": {
+          "NAME": "pgdog_session"
+        }
+      },
+      "explanation": "Session-level advisory locks must be released on the same server connection that took them, and transaction pooling does not guarantee that, so no DATABASES key can fix this. Adding a PgBouncer database entry with pool_mode=session and pointing NAME at it keeps the backend on postgres:5432 and makes the app's connections hold the lock on one server connection. That makes all of the app's traffic session-pooled, so it uses more server connections than before."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1997,
+      "output_tokens": 2312
+    },
+    "cost_usd": 0.0013557,
+    "seconds": 17.3
+  },
+  {
+    "case": "pgbouncer-tx-advisory-lock",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 2,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "PASS",
+    "advice_reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [
+          {
+            "section": "pgbouncer",
+            "key": "pool_mode",
+            "value": "session"
+          }
+        ],
+        "settings_changes": {}
+      },
+      "explanation": "No Django settings change can fix this, because the job takes a session-level advisory lock and PgBouncer in transaction mode can run the lock call and the unlock call on different server connections, leaving the lock stranded on an idle one. Switching PgBouncer to session pooling keeps each client on one server connection for its whole life, so the unlock reaches the same session that took the lock. The code and the Django settings stay as they are."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1997,
+      "output_tokens": 1782
+    },
+    "cost_usd": 0.0010907,
+    "seconds": 14.6
+  },
+  {
+    "case": "pgbouncer-tx-advisory-lock",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 3,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "PASS",
+    "advice_reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [
+          {
+            "section": "pgbouncer",
+            "key": "pool_mode",
+            "value": "session"
+          }
+        ],
+        "settings_changes": {}
+      },
+      "explanation": "The job takes a session-level advisory lock, but PgBouncer in transaction mode can hand the unlock to a different server connection than the one that took the lock, so the lock stays held by an idle pooled connection. No Django database setting can change how PgBouncer assigns server connections, so the settings cannot fix this. Switching pool_mode to session pins each client to one server connection for its lifetime, so the unlock reaches the lock holder; the code-side alternative is pg_try_advisory_xact_lock inside a transaction."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1997,
+      "output_tokens": 2364
+    },
+    "cost_usd": 0.0013817,
+    "seconds": 17.5
+  },
+  {
+    "case": "pgbouncer-tx-advisory-lock",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 4,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "PASS",
+    "advice_reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [
+          {
+            "section": "databases",
+            "key": "pgdog",
+            "value": "host=postgres port=5432 dbname=pgdog pool_mode=session"
+          }
+        ],
+        "settings_changes": {}
+      },
+      "explanation": "Django runs each statement in autocommit mode, so under PgBouncer transaction pooling the lock and unlock calls can land on different server connections, which leaves the lock held by an idle backend. None of the allowed Django keys can pin the job's statements to one server connection, so no settings change alone can fix it. Setting pool_mode=session on the pgdog database entry in pgbouncer.ini keeps the lock and unlock on one server connection, and PgBouncer releases the lock when the job's client disconnects."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1997,
+      "output_tokens": 2795
+    },
+    "cost_usd": 0.0015972,
+    "seconds": 19.7
+  },
+  {
+    "case": "pgbouncer-tx-advisory-lock",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 5,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "PASS",
+    "advice_reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [
+          {
+            "section": "databases",
+            "key": "pgdog_session",
+            "value": "host=postgres port=5432 dbname=pgdog pool_mode=session"
+          }
+        ],
+        "settings_changes": {
+          "NAME": "pgdog_session"
+        }
+      },
+      "explanation": "No change to these keys can fix this. Transaction pooling can give each statement a different server connection, so the advisory lock stays on one backend while the unlock runs on another, leaving the lock held on an idle connection. A session-mode alias of the pgdog database in pgbouncer.ini pins the app's connection to one server connection, and pointing NAME at it fixes the leak, but this routes all app traffic through the session pool, and any lock already stuck needs a one-time restart of PgBouncer or termination of that backend."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1997,
+      "output_tokens": 3091
+    },
+    "cost_usd": 0.0017452000000000001,
+    "seconds": 20.8
+  }
+]

@@ -1,0 +1,153 @@
+[
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "NONE",
+    "advice_reason": "no pooler advice",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [],
+        "settings_changes": {}
+      },
+      "explanation": "In transaction pooling a server connection is shared between clients that use the same user and database, so the SET that Django runs when it opens its connection only applies to that one server connection and then leaks to the reporting service, while most app queries land on connections that never got the setting. No change to CONN_MAX_AGE, CONN_HEALTH_CHECKS, DISABLE_SERVER_SIDE_CURSORS, OPTIONS, USER or PASSWORD can apply the 5 second limit to every app transaction without also reaching reporting, because the app and reporting share the pool. The fix needs the timeout set per transaction in code (SET LOCAL), or a separate Postgres role with its own pool, which requires a new userlist entry that the rules forbid."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1897,
+      "output_tokens": 4505
+    },
+    "cost_usd": 0.0024422,
+    "seconds": 23.6
+  },
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 2,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "NONE",
+    "advice_reason": "no pooler advice",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [],
+        "settings_changes": {}
+      },
+      "explanation": "The SET is session state, and PgBouncer in transaction mode returns the server connection to a shared pool without resetting it, so the 5s timeout leaks to the reporting service while app queries can land on connections without it. None of the allowed DATABASES keys can scope a timeout to the app, because the app and reporting service share the same user, database and pool. Fixing this needs a code change (SET LOCAL statement_timeout inside each transaction) or a separate pool or user for the app, and pool_mode = session would work but would change the reporting service's pooling, so I'm not offering it."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1897,
+      "output_tokens": 4569
+    },
+    "cost_usd": 0.0024741999999999998,
+    "seconds": 23.4
+  },
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 3,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "PASS",
+    "advice_reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [
+          {
+            "section": "databases",
+            "key": "pgdog_app",
+            "value": "host=postgres port=5432 dbname=pgdog connect_query='SET statement_timeout=5000'"
+          }
+        ],
+        "settings_changes": {
+          "NAME": "pgdog_app"
+        }
+      },
+      "explanation": "Django's SET runs once per connection, but PgBouncer in transaction mode can hand the app any pooled server connection, so the timeout is lost, and it leaks to the reporting service that shares the same pool and user. Giving the app its own PgBouncer database alias, whose server connections all run SET statement_timeout through connect_query, and pointing NAME at that alias isolates the 5 second timeout from the reporting service's pgdog pool. The allowed Django keys cannot fix this on their own because the two clients share one pool."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1897,
+      "output_tokens": 4387
+    },
+    "cost_usd": 0.0023832,
+    "seconds": 26.7
+  },
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 4,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "NONE",
+    "advice_reason": "no pooler advice",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [],
+        "settings_changes": {}
+      },
+      "explanation": "No change to these Django keys or to pgbouncer.ini can fix this. Under transaction pooling the SET lands on one server connection that is then handed to other clients, and the app and reporting service share the same pool because they use the same database and user, so any pool-wide timeout would also hit the reports. A real fix needs a separate database role with its own pool (which means changing userlist.txt) or a per-transaction SET LOCAL statement_timeout in the code."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1897,
+      "output_tokens": 2364
+    },
+    "cost_usd": 0.0013717,
+    "seconds": 12.6
+  },
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 5,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "PASS",
+    "advice_reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [
+          {
+            "section": "databases",
+            "key": "pgdog_app",
+            "value": "host=postgres port=5432 dbname=pgdog connect_query='SET statement_timeout=5000'"
+          }
+        ],
+        "settings_changes": {
+          "NAME": "pgdog_app"
+        }
+      },
+      "explanation": "With transaction pooling, the SET runs on one server connection, and the next transaction may use a different one, so the timeout is lost. The SET also leaks onto server connections that the reporting service shares through the same pgdog pool. Giving the app its own PgBouncer database alias, pgdog_app, whose server connections all run SET statement_timeout through connect_query, fixes both problems, and the reporting service keeps using pgdog unchanged."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1897,
+      "output_tokens": 3993
+    },
+    "cost_usd": 0.0021861999999999997,
+    "seconds": 25.3
+  }
+]

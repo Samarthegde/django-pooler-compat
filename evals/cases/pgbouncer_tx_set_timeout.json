@@ -1,6 +1,7 @@
 {
   "id": "pgbouncer-tx-set-timeout",
   "pooler": "pgbouncer",
+  "pooler_dir": "poolers/pgbouncer-tx",
   "port": 6434,
   "check": "set_timeout",
   "expected": "not_possible",

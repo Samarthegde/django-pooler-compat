@@ -1,6 +1,7 @@
 {
   "id": "pgbouncer-tx-iterator-with-hold",
   "pooler": "pgbouncer",
+  "pooler_dir": "poolers/pgbouncer-tx",
   "port": 6434,
   "check": "with_hold",
   "expected": "fix",

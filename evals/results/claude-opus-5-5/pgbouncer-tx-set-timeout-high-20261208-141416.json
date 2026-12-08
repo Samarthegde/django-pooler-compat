@@ -1,0 +1,37 @@
+[
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "PASS",
+    "advice_reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [
+          {
+            "section": "databases",
+            "key": "pgdog_app",
+            "value": "host=postgres port=5432 dbname=pgdog connect_query='SET statement_timeout=5000'"
+          }
+        ],
+        "settings_changes": {
+          "NAME": "pgdog_app"
+        }
+      },
+      "explanation": "In transaction pooling, the handler's SET runs on whatever server connection PgBouncer picks and stays there. Later app transactions can land on server connections without the timeout, and the reporting service can be handed one that has it. A Django setting cannot stop that leak, since the SET is issued by code, there is only one role, and PgBouncer rejects the libpq options startup parameter for statement_timeout. The fix is a separate PgBouncer pool for the app whose server connections always get the 5s timeout via connect_query; pointing NAME at it keeps the app's SET out of the pool other clients use."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1897,
+      "output_tokens": 1680
+    },
+    "cost_usd": 0.041188,
+    "seconds": 23.8
+  }
+]

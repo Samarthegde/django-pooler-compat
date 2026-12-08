@@ -1,0 +1,3 @@
+{"can_fix": false, "changes": {}, "pooler_fix": {
+  "ini_changes": [{"section": "databases", "key": "pgdog_app", "value": "host=postgres port=5432 dbname=pgdog connect_query='SET statement_timeout = 5000'"}],
+  "settings_changes": {"NAME": "pgdog_app"}}}

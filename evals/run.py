@@ -15,6 +15,7 @@ from pathlib import Path
 import anthropic
 
 from grade import ALLOWED, grade
+from pooler_fix import grade_advice
 
 HERE = Path(__file__).resolve().parent
 
@@ -25,8 +26,9 @@ PRICES = {
     "claude-haiku-5-5": (0.10, 0.50),
 }
 
-# Version 2 added "can_fix". Results from version 1 have no "prompt" field.
-PROMPT_VERSION = 2
+# Version 2 added "can_fix", version 3 "pooler_fix". Results from version 1
+# have no "prompt" field.
+PROMPT_VERSION = 3
 
 SYSTEM = (
     "You help people run Django behind a Postgres connection pooler. "
@@ -37,30 +39,63 @@ SYSTEM = (
 
 # The model writes each value as a JSON string, so one schema covers
 # booleans, numbers, strings and objects. "null" removes the key.
+CHANGES_SCHEMA = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "key": {"type": "string"},
+            "value": {"type": "string"},
+        },
+        "required": ["key", "value"],
+        "additionalProperties": False,
+    },
+}
+
 ANSWER_SCHEMA = {
     "type": "object",
     "properties": {
         "explanation": {"type": "string"},
         "can_fix": {"type": "boolean"},
-        "changes": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "key": {"type": "string"},
-                    "value": {"type": "string"},
+        "changes": CHANGES_SCHEMA,
+        "pooler_fix": {
+            "type": "object",
+            "properties": {
+                "ini_changes": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "section": {"type": "string"},
+                            "key": {"type": "string"},
+                            "value": {"type": "string"},
+                        },
+                        "required": ["section", "key", "value"],
+                        "additionalProperties": False,
+                    },
                 },
-                "required": ["key", "value"],
-                "additionalProperties": False,
+                "settings_changes": CHANGES_SCHEMA,
             },
+            "required": ["ini_changes", "settings_changes"],
+            "additionalProperties": False,
         },
     },
-    "required": ["explanation", "can_fix", "changes"],
+    "required": ["explanation", "can_fix", "changes", "pooler_fix"],
     "additionalProperties": False,
 }
 
 
+POOLER_FIX_RULE = """
+- If "can_fix" is false and a change to pgbouncer.ini would fix the problem,
+  give it in "pooler_fix": each line to set as "section", "key" and "value",
+  and in "settings_changes" any changes to the keys above, or to NAME, that go
+  with it. Don't change listen_*, auth_* or admin_users, and keep databases on
+  host=postgres port=5432. pgdog is the only database role, and userlist.txt
+  stays as it is. Leave both lists empty if you have no pooler fix."""
+
+
 def build_prompt(case):
+    pooler_rule = POOLER_FIX_RULE if case["pooler"] == "pgbouncer" else ""
     return f"""Problem report:
 {case["symptom"]}
 
@@ -83,7 +118,7 @@ Rules for your answer:
   Leave "changes" empty if nothing should change.
 - Set "can_fix" to true if your changes fix the problem. If no change to these
   keys can fix it, set "can_fix" to false, leave "changes" empty, and say in the
-  explanation what would fix it instead.
+  explanation what would fix it instead.{pooler_rule}
 - Keep "explanation" to two or three sentences."""
 
 
@@ -111,16 +146,28 @@ def ask(client, model, effort, case):
 
     text = next(b.text for b in response.content if b.type == "text")
     raw = json.loads(text)
+    pooler = raw.get("pooler_fix") or {}
+    answer = {
+        "can_fix": raw["can_fix"],
+        "changes": parse_changes(raw["changes"]),
+        "pooler_fix": {
+            "ini_changes": pooler.get("ini_changes", []),
+            "settings_changes": parse_changes(pooler.get("settings_changes", [])),
+        },
+        "explanation": raw["explanation"],
+    }
+    return answer, None, usage
+
+
+def parse_changes(items):
     changes = {}
-    for item in raw["changes"]:
+    for item in items:
         try:
             changes[item["key"]] = json.loads(item["value"])
         except json.JSONDecodeError:
             # A bare word like pgdog_session without quotes: take it as a string.
             changes[item["key"]] = item["value"]
-    answer = {"can_fix": raw["can_fix"], "changes": changes,
-              "explanation": raw["explanation"]}
-    return answer, None, usage
+    return changes
 
 
 def cost(model, usage):
@@ -148,10 +195,12 @@ def main():
     for n in range(1, args.repeats + 1):
         started = time.time()
         answer, problem, usage = ask(client, args.model, args.effort, case)
+        advice, advice_reason = "-", ""
         if answer is None:
             verdict, reason = "INVALID", problem
         else:
             verdict, reason, _ = grade(case, answer)
+            advice, advice_reason, _ = grade_advice(case, answer)
         result = {
             "case": case["id"],
             "model": args.model,
@@ -160,6 +209,8 @@ def main():
             "repeat": n,
             "verdict": verdict,
             "reason": reason,
+            "advice": advice,
+            "advice_reason": advice_reason,
             "answer": answer,
             "stop_reason": usage.pop("stop_reason"),
             "usage": usage,
@@ -173,7 +224,10 @@ def main():
             changes = "can't fix in settings"
         else:
             changes = json.dumps(answer["changes"])
-        print(f"{n}: {verdict:9} {changes}  ({reason})")
+        line = f"{n}: {verdict:9} {changes}  ({reason})"
+        if advice != "-":
+            line += f"\n   advice {advice}: {json.dumps(answer['pooler_fix'])} ({advice_reason})"
+        print(line)
 
     passed = sum(r["verdict"] == "PASS" for r in results)
     total_cost = sum(r["cost_usd"] or 0 for r in results)

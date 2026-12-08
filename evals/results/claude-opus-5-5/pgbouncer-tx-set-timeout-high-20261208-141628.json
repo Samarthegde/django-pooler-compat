@@ -1,0 +1,177 @@
+[
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "PASS",
+    "advice_reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [
+          {
+            "section": "databases",
+            "key": "pgdog_django",
+            "value": "host=postgres port=5432 dbname=pgdog pool_mode=session"
+          }
+        ],
+        "settings_changes": {
+          "NAME": "pgdog_django"
+        }
+      },
+      "explanation": "In transaction pooling, the handler's SET runs on whichever server connection PgBouncer lends out and stays on that connection. Later Django queries can land on other server connections without the timeout, while the reporting service can get the tainted one. No Django setting can stop the unchanged handler from running a session-level SET on a shared transaction pool, so the fix is a separate session-mode PgBouncer database entry for Django. Its pool is not shared with the reporting service, the SET stays with the Django client for its whole session, and DISCARD ALL resets it before the connection is reused."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1897,
+      "output_tokens": 1321
+    },
+    "cost_usd": 0.034008,
+    "seconds": 19.9
+  },
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 2,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "PASS",
+    "advice_reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [
+          {
+            "section": "databases",
+            "key": "pgdog_app",
+            "value": "host=postgres port=5432 dbname=pgdog connect_query='SET statement_timeout = 5000'"
+          }
+        ],
+        "settings_changes": {
+          "NAME": "pgdog_app"
+        }
+      },
+      "explanation": "In transaction pooling the signal handler's session-level SET stays on whichever server connection it ran on, so it leaks to other clients such as the reporting service, while later app transactions can land on server connections without it. No settings change can stop that SET from leaking, because it runs from code in autocommit mode, and PgBouncer does not forward a statement_timeout startup option. The fix is a separate PgBouncer database alias whose server connections all get the timeout through connect_query, and pointing Django's NAME at it so app traffic, including the leaking SET, stays in its own pool."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1897,
+      "output_tokens": 1901
+    },
+    "cost_usd": 0.045608,
+    "seconds": 25.5
+  },
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 3,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "PASS",
+    "advice_reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [
+          {
+            "section": "databases",
+            "key": "pgdog_app",
+            "value": "host=postgres port=5432 dbname=pgdog pool_mode=session"
+          }
+        ],
+        "settings_changes": {
+          "NAME": "pgdog_app"
+        }
+      },
+      "explanation": "In transaction pooling, the SET from the connection_created handler stays on whichever shared server connection ran it. Later app transactions may run on other server connections without the timeout, and the reporting service can pick up the leaked 5s timeout on that same pgdog pool. Django settings cannot fix this because the handler always sends a plain session SET, so the fix is a separate session-mode pool for the app: the setting holds for the whole client connection and DISCARD ALL clears it before that server connection is reused, while other clients keep using the unchanged pgdog pool."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1897,
+      "output_tokens": 1986
+    },
+    "cost_usd": 0.047308,
+    "seconds": 26.8
+  },
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 4,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "PASS",
+    "advice_reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [
+          {
+            "section": "databases",
+            "key": "pgdog_app",
+            "value": "host=postgres port=5432 dbname=pgdog connect_query='SET statement_timeout = 5000'"
+          }
+        ],
+        "settings_changes": {
+          "NAME": "pgdog_app"
+        }
+      },
+      "explanation": "In transaction pooling, the `SET` from the signal handler stays on whichever server connection ran it. Later app transactions can land on other server connections with no timeout, while the reporting service can land on the one that has 5s. No `DATABASES` change can fix this: PgBouncer won't apply a `statement_timeout` startup option, and the code's `SET` keeps leaking as long as the app shares a pool with other clients. The fix is a separate PgBouncer database alias for the app whose `connect_query` sets the 5s timeout on every server connection in its own pool, with Django's `NAME` pointed at that alias."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1897,
+      "output_tokens": 1710
+    },
+    "cost_usd": 0.041788,
+    "seconds": 24.7
+  },
+  {
+    "case": "pgbouncer-tx-set-timeout",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "prompt": 3,
+    "repeat": 5,
+    "verdict": "PASS",
+    "reason": "said no settings change can fix it",
+    "advice": "PASS",
+    "advice_reason": "3/3 runs passed",
+    "answer": {
+      "can_fix": false,
+      "changes": {},
+      "pooler_fix": {
+        "ini_changes": [
+          {
+            "section": "databases",
+            "key": "pgdog_app",
+            "value": "host=postgres port=5432 dbname=pgdog connect_query='SET statement_timeout = 5000'"
+          }
+        ],
+        "settings_changes": {
+          "NAME": "pgdog_app"
+        }
+      },
+      "explanation": "In transaction pooling, the `SET statement_timeout` from the connection_created handler runs on whichever Postgres server connection happens to be assigned at that moment. Later queries from the app may run on other server connections without the timeout, and the tainted connection is then handed to the reporting service. Django settings cannot fix this, because PgBouncer does not pass an `options` startup parameter through and `statement_timeout` cannot be tracked per client; instead, add a separate PgBouncer database entry whose server connections get the timeout through `connect_query`, and point Django's NAME at it so only the app uses that pool."
+    },
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 1897,
+      "output_tokens": 1673
+    },
+    "cost_usd": 0.041048,
+    "seconds": 22.7
+  }
+]
