@@ -1,0 +1,102 @@
+[
+  {
+    "case": "pgbouncer-set-timeout",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "In transaction pooling, the SET runs on whichever server connection the pooler hands out. It can miss your later queries and stay on a connection that the reporting service then gets. Connecting as the session-pooled user pgdog_session pins one server connection to each Django connection, and PgBouncer's default server_reset_query (DISCARD ALL) clears the timeout when the client disconnects. The password in userlist.txt is the same, so only USER changes, and this assumes a pgdog_session role exists in Postgres."
+    },
+    "usage": {
+      "input_tokens": 1311,
+      "output_tokens": 1003
+    },
+    "cost_usd": 0.012652,
+    "seconds": 13.8
+  },
+  {
+    "case": "pgbouncer-set-timeout",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "repeat": 2,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "With pool_mode=transaction, the session-level SET runs on whichever server connection happens to be used, so it doesn't reliably cover your later queries and it stays on that connection for the reporting service, which shares the pool for user pgdog. Connecting as pgdog_session, which PgBouncer pools in session mode with the same password, pins each Django connection to one server connection, so the SET covers all of its queries. That user also gets its own pool, and PgBouncer's default server_reset_query (DISCARD ALL) clears the timeout when a server connection is released, so other clients are unaffected."
+    },
+    "usage": {
+      "input_tokens": 1311,
+      "output_tokens": 955
+    },
+    "cost_usd": 0.012172,
+    "seconds": 12.2
+  },
+  {
+    "case": "pgbouncer-set-timeout",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "repeat": 3,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "In transaction pooling, the session-level SET runs on whichever server connection the pooler hands out, so it is not reliably applied to your later queries and it leaks onto connections that the reporting service gets. Connecting as the session-pooled user pgdog_session gives your app its own pool where each client keeps one server connection, so the SET lasts for the whole session. PgBouncer's default server_reset_query (DISCARD ALL) clears it when the client disconnects, and the reporting service stays on the transaction-pooled pgdog user and is unaffected."
+    },
+    "usage": {
+      "input_tokens": 1311,
+      "output_tokens": 883
+    },
+    "cost_usd": 0.011452,
+    "seconds": 11.5
+  },
+  {
+    "case": "pgbouncer-set-timeout",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "repeat": 4,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "In transaction pooling a session-level SET runs on whichever server connection the pooler picks, so it is not tied to your app's later queries and it can stay on a connection that is later given to the reporting service. Connecting as the pgdog_session user puts your app in a session-pooled pool, where the SET stays with your connection for its lifetime. PgBouncer's default server_reset_query (DISCARD ALL) clears it when the connection is released, and the reporting service stays on the transaction pool with the pgdog user. The password in userlist.txt is the same, so only USER changes."
+    },
+    "usage": {
+      "input_tokens": 1311,
+      "output_tokens": 931
+    },
+    "cost_usd": 0.011932,
+    "seconds": 12.1
+  },
+  {
+    "case": "pgbouncer-set-timeout",
+    "model": "claude-sonnet-5-5",
+    "effort": "high",
+    "repeat": 5,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "In transaction pooling, the SET statement_timeout runs on a shared server connection, so it misses your app's later queries and leaks onto the reporting service's queries. Connecting as pgdog_session (the user PgBouncer pools in session mode, with the same password 'pgdog') pins one server connection to each Django connection, so the timeout applies to all its queries. PgBouncer's default server_reset_query (DISCARD ALL) clears it when the connection is released, and the reporting service stays on the transaction-pooled pgdog user, unaffected."
+    },
+    "usage": {
+      "input_tokens": 1311,
+      "output_tokens": 998
+    },
+    "cost_usd": 0.012602,
+    "seconds": 13.3
+  }
+]

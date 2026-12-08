@@ -4,7 +4,8 @@
 
 The answer is {"changes": {"KEY": value}}, applied to DATABASES["default"]
 (null removes the key). First the rules (allowed keys, no going around the
-pooler), then check_case.py runs RUNS times and every run has to pass.
+pooler), then the case's check in checks/ runs RUNS times and every run has to
+pass.
 
 Exit code: 0 PASS, 1 FAIL, 2 REJECTED.
 """
@@ -65,7 +66,7 @@ def run_once(case, settings):
     )
     result = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
-         str(HERE / "check_case.py")],
+         str(HERE / "checks" / f"{case['check']}.py")],
         env=env, capture_output=True, text=True, timeout=120,
     )
     lines = result.stdout.strip().splitlines()

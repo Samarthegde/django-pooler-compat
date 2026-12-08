@@ -1,0 +1,103 @@
+[
+  {
+    "case": "pgbouncer-set-timeout",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session",
+        "PASSWORD": "pgdog"
+      },
+      "explanation": "In transaction pooling mode, the `SET statement_timeout` from the signal handler is applied to whichever server connection happens to serve it. It does not stay with your app, and it leaks to other clients of the same user's pool, such as the reporting service. Connecting as `pgdog_session` gives the app its own session-pooled pool, so the timeout stays on the app's server connection for its whole session. Other clients' pools are never touched, and PgBouncer's reset query clears the setting on disconnect."
+    },
+    "usage": {
+      "input_tokens": 1311,
+      "output_tokens": 598
+    },
+    "cost_usd": 0.017204,
+    "seconds": 10.4
+  },
+  {
+    "case": "pgbouncer-set-timeout",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "repeat": 2,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "In transaction pooling mode, the SET from the connection_created handler stays on whichever server connection ran it. Your app's later queries can then run on other server connections without the timeout, while other clients of the same pgdog user can pick up the connection that has the 5s timeout. Connecting as pgdog_session, which pgbouncer.ini gives session pooling with the same password, keeps one server connection per Django connection, so the timeout covers every app query and is cleared by PgBouncer's reset query (DISCARD ALL by default) before the connection is reused; this assumes the role pgdog_session also exists in Postgres."
+    },
+    "usage": {
+      "input_tokens": 1311,
+      "output_tokens": 814
+    },
+    "cost_usd": 0.021524,
+    "seconds": 12.0
+  },
+  {
+    "case": "pgbouncer-set-timeout",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "repeat": 3,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "In transaction pooling mode, the `SET statement_timeout` from the `connection_created` handler applies only to whichever server connection happened to run it. Later queries from the app can land on server connections without the timeout, and the reporting service can be handed the connection that has it. Connecting as `pgdog_session`, which PgBouncer runs in session pooling mode with its own pool, keeps one server connection for the whole Django connection, so every app query gets the 5s timeout; PgBouncer's default `server_reset_query` (`DISCARD ALL`) clears the setting before reuse, so other clients are unaffected. This assumes a `pgdog_session` role exists in Postgres with password `pgdog` (the `userlist.txt` password, so `PASSWORD` stays unchanged), since this PgBouncer entry logs in to Postgres with the client's own user name and password."
+    },
+    "usage": {
+      "input_tokens": 1311,
+      "output_tokens": 857
+    },
+    "cost_usd": 0.022384,
+    "seconds": 12.7
+  },
+  {
+    "case": "pgbouncer-set-timeout",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "repeat": 4,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "In transaction pooling mode, the SET from the connection_created handler runs on whichever server connection serves that one statement. Later app queries can land on server connections without the timeout, and the reporting service can be handed a connection that still carries it. Connecting as pgdog_session, which this pgbouncer.ini puts in session pooling, ties each Django connection to one server connection for its whole life, and PgBouncer's reset (DISCARD ALL by default) clears the SET when the client disconnects, assuming the pgdog_session role exists in Postgres with password pgdog."
+    },
+    "usage": {
+      "input_tokens": 1311,
+      "output_tokens": 759
+    },
+    "cost_usd": 0.020424,
+    "seconds": 12.1
+  },
+  {
+    "case": "pgbouncer-set-timeout",
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "repeat": 5,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "In transaction pooling mode, the `SET statement_timeout` from the signal handler sticks to whichever server connection ran it. Your app's later transactions can land on server connections without the timeout, while the reporting service, which uses the same `pgdog` user pool, can inherit it. Connecting as `pgdog_session` (same password, `pool_mode=session`) gives each Django connection its own server connection for its whole lifetime, in a separate pool from `pgdog`, and PgBouncer resets the setting (`DISCARD ALL` by default) when the client disconnects, so every app query gets the 5s timeout and other clients are unaffected."
+    },
+    "usage": {
+      "input_tokens": 1311,
+      "output_tokens": 707
+    },
+    "cost_usd": 0.019384,
+    "seconds": 11.1
+  }
+]

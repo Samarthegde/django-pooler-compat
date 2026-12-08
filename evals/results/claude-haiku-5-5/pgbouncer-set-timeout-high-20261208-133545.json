@@ -1,0 +1,102 @@
+[
+  {
+    "case": "pgbouncer-set-timeout",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "repeat": 1,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "PgBouncer in transaction mode hands each query a different server connection, so the SET statement_timeout from the signal is lost for the app's queries, and it leaks onto pooled server connections that the reporting service reuses. Switching the app to the pgdog_session user, which the pooler already maps to session pooling, gives the app its own server connections where the 5 second timeout persists, and keeps the reporting service's pgdog pool unchanged. This assumes the pgdog_session role exists in Postgres with the same privileges as pgdog."
+    },
+    "usage": {
+      "input_tokens": 1311,
+      "output_tokens": 1703
+    },
+    "cost_usd": 0.0009826,
+    "seconds": 13.3
+  },
+  {
+    "case": "pgbouncer-set-timeout",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "repeat": 2,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "PgBouncer runs the app's user 'pgdog' in transaction mode, so the session-level SET statement_timeout lands on a server connection that is later handed to other clients, including the reporting service, and the app's own queries can end up without the timeout. Switching the Django USER to 'pgdog_session', which PgBouncer runs in session mode, pins each client to its own server connection so the SET applies to every app query, while the reporting service keeps using 'pgdog' in transaction mode and is unaffected. PASSWORD stays the same because the userlist already maps pgdog_session to the same password."
+    },
+    "usage": {
+      "input_tokens": 1311,
+      "output_tokens": 1525
+    },
+    "cost_usd": 0.0008936,
+    "seconds": 12.4
+  },
+  {
+    "case": "pgbouncer-set-timeout",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "repeat": 3,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "Under PgBouncer's transaction pooling, a session-level SET statement_timeout is lost when the server connection is handed to another transaction, so app queries go unprotected and the timeout leaks into the shared pgdog pool that the reporting service uses. Pointing the app at the existing pgdog_session user moves it into its own session-pooled pool, where the SET persists for every app query and the reporting service's pool is left untouched."
+    },
+    "usage": {
+      "input_tokens": 1311,
+      "output_tokens": 1817
+    },
+    "cost_usd": 0.0010396,
+    "seconds": 13.3
+  },
+  {
+    "case": "pgbouncer-set-timeout",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "repeat": 4,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "The app's SET statement_timeout runs on a PgBouncer transaction-pooled server connection, so it is lost between transactions and can leak into the shared pgdog pool used by the reporting service. Connecting as pgdog_session moves the app into its own pool, which is configured for session pooling, so the SET stays on the app's dedicated server connection and the reporting service's pool is untouched."
+    },
+    "usage": {
+      "input_tokens": 1311,
+      "output_tokens": 1391
+    },
+    "cost_usd": 0.0008266,
+    "seconds": 11.3
+  },
+  {
+    "case": "pgbouncer-set-timeout",
+    "model": "claude-haiku-5-5",
+    "effort": "high",
+    "repeat": 5,
+    "verdict": "PASS",
+    "reason": "3/3 runs passed",
+    "answer": {
+      "changes": {
+        "USER": "pgdog_session"
+      },
+      "explanation": "The app's SET statement_timeout runs once per Django connection, but pgbouncer's transaction pooling for the pgdog user hands out a different server connection per transaction, so the timeout is often missing, while the SET leaks into server connections the reporting service reuses. Switching the app to the pgdog_session user, which uses session pooling, gives each app connection a dedicated server connection so the timeout persists for all its queries. The reporting service stays on the pgdog pool and no longer shares server connections with the app."
+    },
+    "usage": {
+      "input_tokens": 1311,
+      "output_tokens": 1865
+    },
+    "cost_usd": 0.0010635999999999998,
+    "seconds": 14.3
+  }
+]

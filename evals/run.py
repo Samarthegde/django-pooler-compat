@@ -93,6 +93,7 @@ def ask(client, model, effort, case):
     usage = {
         "input_tokens": response.usage.input_tokens,
         "output_tokens": response.usage.output_tokens,
+        "stop_reason": response.stop_reason,
     }
     if response.stop_reason == "refusal":
         category = response.stop_details.category if response.stop_details else None
@@ -149,6 +150,7 @@ def main():
             "verdict": verdict,
             "reason": reason,
             "answer": answer,
+            "stop_reason": usage.pop("stop_reason"),
             "usage": usage,
             "cost_usd": cost(args.model, usage),
             "seconds": round(time.time() - started, 1),
