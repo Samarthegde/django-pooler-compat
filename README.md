@@ -11,6 +11,9 @@ so every run gives the same result.
 The `iterator()` tests are also part of PgDog's own test suite now
 ([pgdogdev/pgdog#2156](https://github.com/pgdogdev/pgdog/pull/2156)).
 
+[WRITEUP.md](WRITEUP.md) is the short version of what I found, including how
+three Claude models did on the eval.
+
 ## Results
 
 Django 6.1.4, psycopg 3.3.9. Pooler in transaction mode unless the row says
@@ -93,14 +96,18 @@ A second PgBouncer on 6434 has transaction mode only, with just the user
   check), picked with `POOLER` and `POOLER_PORT`
 - `tests/test_iterator.py` has the iterator tests
 - `scripts/count_cursors.py` counts open cursors on each server connection
+- `scripts/probe_session_state.py` checks temp tables, advisory locks, `SET`,
+  startup options and prepared statements with the same hand-off as the tests
 - `evals/` checks if a language model can fix the Django settings for a
   failing case, graded by running a test. See `evals/README.md`
 
 ## Not covered yet
 
-- Only two poolers and one feature. I plan to add PgCat, Odyssey and
-  Supavisor, and tests for `select_for_update`, advisory locks,
-  `LISTEN`/`NOTIFY`, prepared statements, session settings and temp tables.
+- Only two poolers and one feature with Django tests. Temp tables, advisory
+  locks, `SET`, startup options and prepared statements are only probed with
+  psycopg so far (`scripts/probe_session_state.py`, results in the write-up).
+  I plan to add PgCat, Odyssey and Supavisor, and Django tests for these plus
+  `select_for_update` and `LISTEN`/`NOTIFY`.
 - Both poolers use the same single Postgres. The PgDog replica is the same
   server.
 - Results are only for the versions above.
